@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#1a001a">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="description" content="A free two-player online penalty shootout. Join as shooter or keeper, lock in your choice, and watch the 3-2-1 reveal.">
+<meta name="description" content="A free two-player real-time penalty shootout. Join as shooter or keeper, then move and shoot live.">
 <title>Penalty Shootout · two-player online</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BD%3C/text%3E%3C/svg%3E">
 <style>
@@ -71,7 +71,8 @@ body{
   display:flex;flex-direction:column;justify-content:center;
   min-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 }
-.hud{display:flex;align-items:center;gap:10px;margin:0 2px 8px}.scoreline{
+.hud{display:flex;align-items:center;gap:10px;margin:0 2px 8px}
+.scoreline{
   display:flex;align-items:baseline;gap:10px;font-weight:800;font-size:30px;line-height:1;
   letter-spacing:-.02em;color:#fff;
 }
@@ -92,6 +93,10 @@ canvas{display:block;width:100%;height:auto;touch-action:none}
 .stage.shoot canvas{cursor:crosshair}
 .stage.keep canvas{cursor:grab}
 
+.timer{position:absolute;left:0;right:0;bottom:0;height:5px;background:rgba(0,0,0,.35)}
+.timer i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ffd23f,#ff3d9a);transition:width .2s linear}
+.timer.low i{background:linear-gradient(90deg,#ff3d9a,#ff2d2d)}
+
 .overlay{
   position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
   background:rgba(12,0,14,.4);padding:16px;
@@ -102,7 +107,6 @@ canvas{display:block;width:100%;height:auto;touch-action:none}
   padding:16px 16px 14px;box-shadow:0 18px 44px #0008;
 }
 .ocard p{margin:0 0 14px;font-size:16px;font-weight:700;color:#fff;line-height:1.35}
-.ocard small{display:block;margin:0 0 14px;font-size:12px;color:var(--muted)}
 .spin{
   width:26px;height:26px;margin:2px auto 14px;border-radius:50%;
   border:3px solid rgba(255,105,180,.25);border-top-color:var(--pink);
@@ -130,12 +134,6 @@ canvas{display:block;width:100%;height:auto;touch-action:none}
   flex:none;font-weight:700;
 }
 
-.lockbtn{
-  width:100%;margin-top:10px;padding:16px;border-radius:18px;border:1px solid rgba(42,111,209,.7);
-  background:linear-gradient(135deg,#3b86e8,#2459b8);color:#fff;font:inherit;font-weight:800;font-size:16px;
-  cursor:pointer;box-shadow:0 14px 32px rgba(36,89,184,.35);
-}
-.lockbtn:active{transform:scale(.985)}
 .status{
   min-height:20px;margin:10px 2px 0;text-align:center;font-size:13px;color:var(--muted);line-height:1.45;
 }
@@ -160,12 +158,12 @@ canvas{display:block;width:100%;height:auto;touch-action:none}
 
     <button id="join-shooter" class="pick shoot">
       <span class="ico" aria-hidden="true">🎯</span>
-      <span><b>Join as shooter</b><small>You take the first kick</small></span>
+      <span><b>Join as shooter</b><small>You strike first</small></span>
     </button>
 
     <button id="join-keeper" class="pick keep">
       <span class="ico" aria-hidden="true">🧤</span>
-      <span><b>Join as keeper</b><small>You face the first kick</small></span>
+      <span><b>Join as keeper</b><small>You guard first</small></span>
     </button>
 
     <p class="fine">5 kicks each · roles swap after every kick</p>
@@ -191,6 +189,7 @@ canvas{display:block;width:100%;height:auto;touch-action:none}
 
     <div class="stage" id="stage">
       <canvas id="cv" width="640" height="420" aria-label="Penalty pitch"></canvas>
+      <div id="timer" class="timer" hidden><i></i></div>
 
       <div id="wait" class="overlay" hidden>
         <div class="ocard waitbar">
@@ -209,7 +208,6 @@ canvas{display:block;width:100%;height:auto;touch-action:none}
       </div>
     </div>
 
-    <button id="lock" class="lockbtn" hidden>Lock gloves</button>
     <p id="status" class="status" aria-live="polite"></p>
   </section>
 </div>
@@ -220,6 +218,7 @@ canvas{display:block;width:100%;height:auto;touch-action:none}
 /* ============================================================ helpers */
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const r1 = v => Math.round(v * 10) / 10;
 
 /* Served from /games/penalty/ on raisa.usayeed.com, or from a subdomain root. */
 const API = location.pathname.indexOf("/games/") === 0 ? "/game-api" : "game-api";
@@ -299,6 +298,7 @@ const B0 = { x: 320, y: 345 };                  // ball on the spot
 const GO = 36, GR = 30;                         // glove offset / radius (= server)
 const SC = 1.6, SL = 80, GB = 380;              // keeper-view scale / frame
 const VP = 228, KZ = 1.6, SN = GB - VP, CX = 320, MM = 65.6;
+const LIVE_SECS = 5.5;
 
 const cv = $("cv");
 const ctx = cv.getContext("2d");
@@ -311,20 +311,26 @@ const toScreenK = (wx, wy) => ({ x: SL + (G.r - wx) * SC, y: GB - (G.b - wy) * S
 const KEY = "ps2-token";
 const S = {
   token: null, seat: -1, st: null,
-  aim: null, lockedShot: null,
-  glove: { x: 320, y: 170 }, gloveDrawn: { x: 320, y: 170 },
-  cdEnd: 0, lastTick: -1, whistled: false,
+  aim: null,
+  glove: { x: 320, y: 170 }, gloveDrawn: { x: 320, y: 170 },   // keeper (local)
+  remote: { x: 320, y: 170 }, remoteDrawn: { x: 320, y: 170 }, // shooter's view of the keeper
+  cdEnd: 0, liveEnd: 0, liveTotal: LIVE_SECS, lastTick: -1, goUntil: 0,
   revealEnd: 0, revealTotal: 1, revealRound: -1,
-  polling: null, fetching: false, joining: false, locking: false,
-  dragging: false,
+  pollTimer: null, fetching: false, joining: false,
+  dragging: false, gloveDirty: false, gloveAt: 0, gloveBusy: false,
+  shotSent: false,
 };
 
 const isKeeper = () => S.st && S.st.you >= 0 && S.st.you === S.st.keeper;
-const iShoot = () => S.st && S.st.you >= 0 && S.st.you === S.st.shooter;
+const isShooter = () => S.st && S.st.you >= 0 && S.st.you === S.st.shooter;
 
 function cdLeft() {
   if (!S.st || S.st.phase !== "countdown") return 0;
   return Math.max(0, (S.cdEnd - performance.now()) / 1000);
+}
+function liveLeft() {
+  if (!S.st || S.st.phase !== "live") return 0;
+  return Math.max(0, (S.liveEnd - performance.now()) / 1000);
 }
 function revealP() {
   if (!S.st || S.st.phase !== "reveal" || !S.revealEnd) return 0;
@@ -343,72 +349,85 @@ function applyState(st) {
   S.st = st;
   S.seat = st.you;
 
-  if (prev && prev.round !== st.round) {
+  const newRound = prev && prev.round !== st.round;
+  if (!prev || newRound) {
     S.aim = null;
-    S.lockedShot = null;
-    S.glove = { x: 320, y: 170 };
-    S.gloveDrawn = { x: 320, y: 170 };
+    S.shotSent = false;
+    S.glove = { x: st.glove[0], y: st.glove[1] };
+    S.gloveDrawn = { x: S.glove.x, y: S.glove.y };
+    S.remote = { x: st.glove[0], y: st.glove[1] };
+    S.remoteDrawn = { x: S.remote.x, y: S.remote.y };
+  } else if (st.you !== st.keeper) {
+    // the shooter follows the keeper live
+    S.remote.x = st.glove[0];
+    S.remote.y = st.glove[1];
   }
-
-  if (st.your_glove) {
-    S.glove = { x: st.your_glove[0], y: st.your_glove[1] };
-    if (!prev || prev.your_glove === null) S.gloveDrawn = { x: S.glove.x, y: S.glove.y };
-  }
-  if (st.your_shot) S.lockedShot = { x: st.your_shot[0], y: st.your_shot[1] };
 
   if (st.phase === "countdown") {
     if (!prev || prev.phase !== "countdown") {
       S.cdEnd = performance.now() + (st.countdown_ms || 3000);
       S.lastTick = -1;
-      S.whistled = false;
+      S.shotSent = false;
     }
-  } else {
-    S.lastTick = -1;
-    S.whistled = false;
+  }
+
+  if (st.phase === "live") {
+    if (!prev || prev.phase !== "live") {
+      S.liveTotal = Math.max(1.5, (st.live_ms || 5500) / 1000);
+      S.liveEnd = performance.now() + S.liveTotal * 1000;
+      S.goUntil = performance.now() + 620;
+      S.lastTick = -1;
+      sfx.go();
+    }
   }
 
   if (st.phase === "reveal" && st.last) {
     if (S.revealRound !== st.last.round) {
       S.revealRound = st.last.round;
-      S.revealTotal = Math.max(900, st.reveal_ms || 2800);
+      S.revealTotal = Math.max(900, st.reveal_ms || 2600);
       S.revealEnd = performance.now() + S.revealTotal;
       const r = st.last.result;
-      sfx.kick();
+      const iFired = st.last.shooter === st.you && S.shotSent;
+      if (!iFired && st.last.shot) sfx.kick();
       setTimeout(() => {
         if (r === "goal") sfx.goal();
         else if (r === "saved") sfx.save();
         else sfx.miss();
-      }, 520);
+      }, 300);
     }
   }
-  if (st.phase === "pick") S.revealRound = -1;
+  if (st.phase === "countdown") S.revealRound = -1;
 
   renderUI();
 }
 
 /* ============================================================ polling */
+function schedulePoll(ms) {
+  clearTimeout(S.pollTimer);
+  S.pollTimer = setTimeout(poll, ms);
+}
 function startPolling() {
-  stopPolling();
-  S.polling = setInterval(poll, 500);
+  clearTimeout(S.pollTimer);
   poll();
 }
 function stopPolling() {
-  if (S.polling) clearInterval(S.polling);
-  S.polling = null;
+  clearTimeout(S.pollTimer);
+  S.pollTimer = null;
 }
 async function poll() {
-  if (!S.token || S.fetching) return;
+  if (!S.token) return;
+  if (document.hidden) { schedulePoll(900); return; }
+  if (S.fetching) { schedulePoll(200); return; }
   S.fetching = true;
   try {
     const d = await api("/penalty/state?token=" + encodeURIComponent(S.token));
     applyState(d.state);
   } catch (e) {
-    if (e.status === 404 || e.status === 403) {
-      // room gone: start over
-      hardLeave(false);
-    }
+    if (e.status === 404 || e.status === 403) { hardLeave(false); return; }
   } finally {
     S.fetching = false;
+    const fast = S.st && (S.st.phase === "live" || S.st.phase === "countdown");
+    schedulePoll(fast ? 250 : 600);
   }
 }
 
@@ -437,7 +456,6 @@ async function joinAs(role) {
 function unlockAudio() {
   const a = audio();
   if (a && a.state === "suspended") a.resume();
-  // a silent blip unlocks playback on iOS
   if (!muted) tone(440, 440, .03, .0001, "sine");
 }
 
@@ -465,9 +483,7 @@ async function leave(ask = true) {
 function hardLeave(tellServer) {
   const token = S.token;
   stopPolling();
-  if (tellServer && token) {
-    api("/penalty/leave", { token: token }).catch(() => {});
-  }
+  if (tellServer && token) api("/penalty/leave", { token: token }).catch(() => {});
   showEntry();
 }
 
@@ -486,11 +502,9 @@ function renderUI() {
   stage.classList.toggle("shoot", st.you === st.shooter);
   stage.classList.toggle("keep", st.you === st.keeper);
 
-  if (st.phase === "done") {
-    $("roleline").textContent = "Full time";
-  } else {
-    $("roleline").textContent = st.you === st.shooter ? "You're shooting" : "You're keeping";
-  }
+  $("roleline").textContent = st.phase === "done"
+    ? "Full time"
+    : (st.you === st.shooter ? "You're shooting" : "You're keeping");
 
   const missing = st.players.indexOf(null);
   const waiting = missing >= 0 && st.phase !== "done";
@@ -516,9 +530,6 @@ function renderUI() {
     S.finishedSound = false;
   }
 
-  const showLock = st.phase === "pick" && st.both && st.you === st.keeper && !st.locked[st.you];
-  $("lock").hidden = !showLock;
-
   $("status").textContent = statusText();
   $("mute").textContent = muted ? "🔇" : "🔊";
 }
@@ -527,16 +538,17 @@ function statusText() {
   const st = S.st;
   if (!st || st.phase === "done") return "";
   if (!st.both) return "Share this page with the other player.";
-  if (st.phase === "pick") {
-    if (st.locked[st.you]) return "Locked in. Waiting for the other player…";
-    return st.you === st.shooter ? "Tap inside the goal to shoot." : "Drag the gloves, then lock them in.";
-  }
   if (st.phase === "countdown") return "Get ready…";
+  if (st.phase === "live") {
+    return st.you === st.shooter
+      ? "Shoot! Tap a gap before the keeper covers it."
+      : "Cover the goal — drag the gloves.";
+  }
   if (st.phase === "reveal" && st.last) {
     const r = st.last.result;
     if (r === "goal") return st.last.shooter === st.you ? "You scored." : "They scored.";
     if (r === "saved") return st.last.keeper === st.you ? "You saved it." : "Saved.";
-    return "Off target.";
+    return st.last.shot ? "Off target." : "No shot — too slow.";
   }
   return "";
 }
@@ -547,7 +559,7 @@ function toast(msg) {
   el.textContent = msg;
   el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, 2800);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 2400);
 }
 
 /* ============================================================ input */
@@ -560,6 +572,7 @@ function setGloveFromPoint(p) {
   const wy = G.b - (GB - p.y) / SC;
   S.glove.x = clamp(wx, G.l + GO, G.r - GO);
   S.glove.y = clamp(wy, G.t + 10, G.b - 14);
+  S.gloveDirty = true;
 }
 
 cv.addEventListener("pointerdown", e => {
@@ -575,14 +588,14 @@ cv.addEventListener("pointerdown", e => {
     return;
   }
 
-  if (st.you === st.shooter && st.phase === "pick" && st.both && !st.locked[st.you]) {
+  if (st.you === st.shooter && st.phase === "live") {
     e.preventDefault();
     S.aim = p;
     if (p.x < G.l + 5 || p.x > G.r - 5 || p.y < G.t + 5 || p.y > G.b - 5) {
       toast("Aim inside the goal.");
       return;
     }
-    lockIn(p);
+    fire(p);
   }
 });
 
@@ -590,7 +603,7 @@ cv.addEventListener("pointermove", e => {
   const st = S.st;
   if (!st || st.you < 0) return;
   const p = canvasPoint(e);
-  if (st.you === st.shooter && st.phase === "pick") {
+  if (st.you === st.shooter) {
     S.aim = p;
   } else if (st.you === st.keeper && S.dragging) {
     setGloveFromPoint(p);
@@ -601,23 +614,34 @@ cv.addEventListener("pointermove", e => {
   cv.addEventListener(ev, () => { S.dragging = false; });
 });
 
-async function lockIn(pos) {
-  if (S.locking) return;
+async function fire(pos) {
+  if (S.shotSent) return;
   const st = S.st;
-  if (!st || st.phase !== "pick" || !st.both || st.locked[st.you]) return;
-  S.locking = true;
+  if (!st || st.phase !== "live" || st.you !== st.shooter) return;
+  S.shotSent = true;
+  sfx.kick();
   try {
-    const d = await api("/penalty/lock", {
-      token: S.token,
-      x: Math.round(pos.x * 10) / 10,
-      y: Math.round(pos.y * 10) / 10,
-    });
+    const d = await api("/penalty/shoot", { token: S.token, x: r1(pos.x), y: r1(pos.y) });
     applyState(d.state);
   } catch (e) {
+    S.shotSent = false;
     toast(e.message);
-  } finally {
-    S.locking = false;
   }
+}
+
+/* keep the server's glove position fresh while dragging (~14 updates a second) */
+function flushGlove(t) {
+  if (!S.gloveDirty || S.gloveBusy) return;
+  const st = S.st;
+  if (!st || st.you !== st.keeper) return;
+  if (st.phase !== "countdown" && st.phase !== "live") return;
+  if (t - S.gloveAt < 70) return;
+  S.gloveAt = t;
+  S.gloveDirty = false;
+  S.gloveBusy = true;
+  api("/penalty/glove", { token: S.token, x: r1(S.glove.x), y: r1(S.glove.y) })
+    .catch(() => {})
+    .finally(() => { S.gloveBusy = false; });
 }
 
 /* ============================================================ drawing */
@@ -709,8 +733,8 @@ function drawShooter() {
 
   goalNet();
 
-  // keeper (position stays hidden until the reveal)
-  let kx = 320, ky = 170;
+  // keeper: live position, frozen at the shot during the reveal
+  let kx = S.remoteDrawn.x, ky = S.remoteDrawn.y;
   if ((st.phase === "reveal" || st.phase === "done") && st.last && st.last.glove) {
     kx = st.last.glove[0];
     ky = st.last.glove[1];
@@ -746,8 +770,8 @@ function drawShooter() {
 
   goalPosts();
 
-  // my aim crosshair
-  if (iShoot() && st.phase === "pick" && st.both && !st.locked[st.you] && S.aim) {
+  // aim crosshair
+  if (isShooter() && st.phase === "live" && S.aim) {
     const p = S.aim;
     ctx.strokeStyle = "#ff3d9a";
     ctx.lineWidth = 2.5;
@@ -761,16 +785,8 @@ function drawShooter() {
     ctx.stroke();
   }
 
-  // my locked shot marker
-  if (S.lockedShot && (st.phase === "pick" || st.phase === "countdown")) {
-    const p = S.lockedShot;
-    const pulse = 1 + Math.sin(performance.now() / 260) * .12;
-    ctx.strokeStyle = "rgba(255,61,154,.85)";
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(p.x, p.y, 9 * pulse, 0, 7); ctx.stroke();
-  }
-
   drawCountdown();
+  drawGo();
   drawBanner(306);
 }
 
@@ -885,7 +901,7 @@ function drawKeeper() {
   const kick = reveal && p < .22;
   const fs = sz(1) * MM * 1.4;
   const fy = yz(1);
-  const sway = (!reveal && (st.phase === "pick" || st.phase === "countdown"))
+  const sway = !reveal && (st.phase === "live" || st.phase === "countdown")
     ? Math.sin(performance.now() / 300) * fs * .03 : 0;
 
   ctx.lineCap = "round";
@@ -973,13 +989,17 @@ function drawKeeper() {
   ctx.lineTo(SL + 480, GB + 10);
   ctx.stroke();
 
-  // your gloves
-  const gl = S.gloveDrawn;
+  // your gloves: local position, frozen at the shot during the reveal
+  let gl = S.gloveDrawn;
+  if ((st.phase === "reveal" || st.phase === "done") && st.last && st.last.glove) {
+    gl = { x: st.last.glove[0], y: st.last.glove[1] };
+  }
   const gyS = GB - (G.b - gl.y) * SC;
   glove(SL + (G.r - (gl.x + GO)) * SC, gyS, 1);
   glove(SL + (G.r - (gl.x - GO)) * SC, gyS, -1);
 
   drawCountdown();
+  drawGo();
   drawBanner(204);
 }
 
@@ -990,6 +1010,12 @@ function drawCountdown() {
   if (n <= 0 || n > 3) return;
   const frac = cdLeft() - Math.floor(cdLeft());
   bigText(String(n), "#fff", 96 + frac * 26, H / 2 - 10);
+}
+
+function drawGo() {
+  if (performance.now() > S.goUntil) return;
+  if (!S.st || S.st.phase !== "live") return;
+  bigText("GO!", "#ffe14d", 74, 120);
 }
 
 function drawBanner(y) {
@@ -1005,9 +1031,11 @@ function frame(ts) {
   const dt = Math.min(.05, (ts - lastFrame) / 1000 || 0);
   lastFrame = ts;
 
-  const k = Math.min(1, dt * 18);
-  S.gloveDrawn.x += (S.glove.x - S.gloveDrawn.x) * k;
-  S.gloveDrawn.y += (S.glove.y - S.gloveDrawn.y) * k;
+  const follow = Math.min(1, dt * 18);
+  S.gloveDrawn.x += (S.glove.x - S.gloveDrawn.x) * follow;
+  S.gloveDrawn.y += (S.glove.y - S.gloveDrawn.y) * follow;
+  S.remoteDrawn.x += (S.remote.x - S.remoteDrawn.x) * follow;
+  S.remoteDrawn.y += (S.remote.y - S.remoteDrawn.y) * follow;
 
   if (S.st) {
     if (S.st.phase === "countdown") {
@@ -1015,9 +1043,21 @@ function frame(ts) {
       if (n !== S.lastTick) {
         S.lastTick = n;
         if (n > 0) sfx.tick();
-        else if (!S.whistled) { S.whistled = true; sfx.go(); }
       }
     }
+    if (S.gloveDirty) flushGlove(ts);
+
+    // live timer bar
+    const bar = $("timer");
+    if (S.st.phase === "live") {
+      bar.hidden = false;
+      const frac = clamp(liveLeft() / S.liveTotal, 0, 1);
+      bar.firstElementChild.style.width = (frac * 100).toFixed(1) + "%";
+      bar.classList.toggle("low", frac < .3);
+    } else {
+      bar.hidden = true;
+    }
+
     ctx.clearRect(0, 0, W, H);
     if (isKeeper()) drawKeeper();
     else drawShooter();
@@ -1029,7 +1069,6 @@ function frame(ts) {
 function bind() {
   $("join-shooter").addEventListener("click", () => joinAs("shooter"));
   $("join-keeper").addEventListener("click", () => joinAs("keeper"));
-  $("lock").addEventListener("click", () => { sfx.tap(); lockIn(S.glove); });
   $("cancel").addEventListener("click", () => leave(false));
   $("leave").addEventListener("click", () => leave(true));
   $("over-leave").addEventListener("click", () => leave(false));

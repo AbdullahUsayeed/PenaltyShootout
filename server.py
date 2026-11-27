@@ -34,6 +34,10 @@ ROOM = "PENALTY"
 ROUNDS = 10             # 5 kicks each
 ROUNDS_PER_SIDE = ROUNDS // 2
 
+COUNTDOWN_SECS = 3.0    # 3-2-1 before each kick
+LIVE_SECS = 5.5         # the shooter may fire at any moment during this window
+REVEAL_SECS = 2.6       # ball flight + result banner
+
 # Goal + glove geometry in canvas coordinates (canvas is 640 x 420).
 GOAL = {"l": 170, "r": 470, "t": 70, "b": 210}
 GLOVE_OFFSET = 36       # each glove sits this far from the keeper's centre
@@ -103,12 +107,11 @@ def new_room(name, role=None):
         "round": 0,
         "score": [0, 0],
         "log": [[], []],
-        "phase": "pick",
-        "shot": None,
-        "glove": None,
-        "locked": [False, False],
+        "phase": "countdown",
+        "glove": [320.0, 170.0],
         "last": None,
-        "countdown_until": 0,
+        "countdown_until": now() + COUNTDOWN_SECS,
+        "live_until": 0,
         "reveal_until": 0,
         "winner": None,
         "messages": ["New shootout. 5 kicks each. Roles swap after every kick."],
@@ -123,22 +126,28 @@ def reset(room, note="New shootout. 5 kicks each. Roles swap after every kick.")
         "round": 0,
         "score": [0, 0],
         "log": [[], []],
-        "phase": "pick",
-        "shot": None,
-        "glove": None,
-        "locked": [False, False],
-        "last": None,
-        "countdown_until": 0,
-        "reveal_until": 0,
         "winner": None,
         "messages": [note],
     })
+    start_kick(room)
+    room["version"] += 1
+    room["updated"] = now()
+
+
+def start_kick(room):
+    """Begin one kick: reset the glove, arm the 3-2-1, clear the last result."""
+    room["phase"] = "countdown"
+    room["countdown_until"] = now() + COUNTDOWN_SECS
+    room["live_until"] = 0
+    room["reveal_until"] = 0
+    room["glove"] = [320.0, 170.0]
+    room["last"] = None
     room["version"] += 1
     room["updated"] = now()
 
 
 def judge(shot, glove):
-    """Return 'goal', 'saved' or 'miss' for a locked shot + glove centre."""
+    """Return 'goal', 'saved' or 'miss' for a shot against a glove centre."""
     if not shot or not glove:
         return "miss"
     x, y = shot
@@ -152,50 +161,60 @@ def judge(shot, glove):
     return "saved" if near <= GLOVE_RADIUS + SAVE_MARGIN else "goal"
 
 
+def resolve(room, shot):
+    """Settle a kick right now, against the glove position at this instant."""
+    shooter = room["round"] % 2
+    keeper = 1 - shooter
+    glove = [round(room["glove"][0], 1), round(room["glove"][1], 1)]
+    result = judge(shot, glove)
+    if result == "goal":
+        room["score"][shooter] += 1
+    room["log"][shooter].append(result == "goal")
+    room["last"] = {
+        "round": room["round"],
+        "shooter": shooter,
+        "keeper": keeper,
+        "shot": shot,
+        "glove": glove,
+        "result": result,
+    }
+    room["phase"] = "reveal"
+    room["reveal_until"] = now() + REVEAL_SECS
+    room["live_until"] = 0
+    room["version"] += 1
+    room["updated"] = now()
+
+
+def advance(room):
+    """Move the kick along: countdown -> live -> reveal -> next kick."""
+    if not all(room["players"]):
+        return
+    t = now()
+    if room["phase"] == "countdown" and t >= room["countdown_until"]:
+        room["phase"] = "live"
+        room["live_until"] = t + LIVE_SECS
+        room["version"] += 1
+        room["updated"] = t
+    if room["phase"] == "live" and t >= room["live_until"]:
+        resolve(room, None)
+    if room["phase"] == "reveal" and t >= room["reveal_until"]:
+        if room["round"] >= ROUNDS - 1:
+            a, b = room["score"]
+            room["winner"] = 0 if a > b else (1 if b > a else None)
+            room["phase"] = "done"
+            room["version"] += 1
+            room["updated"] = t
+        else:
+            room["round"] += 1
+            start_kick(room)
+
+
 def public(room, token=None):
     me = seat_of(room, token)
     if me >= 0:
         room["players"][me]["last_seen"] = now()
 
-    # Resolve the kick when the countdown ends.
-    if room["phase"] == "countdown" and now() >= room["countdown_until"]:
-        shooter = room["round"] % 2
-        keeper = 1 - shooter
-        shot, glove = room["shot"], room["glove"]
-        result = judge(shot, glove)
-        if result == "goal":
-            room["score"][shooter] += 1
-        room["log"][shooter].append(result == "goal")
-        room["last"] = {
-            "round": room["round"],
-            "shooter": shooter,
-            "keeper": keeper,
-            "shot": shot,
-            "glove": glove,
-            "result": result,
-        }
-        room["phase"] = "reveal"
-        room["reveal_until"] = now() + 2.8
-        room["countdown_until"] = 0
-        room["shot"] = room["glove"] = None
-        room["version"] += 1
-        room["updated"] = now()
-
-    # Move on after the reveal.
-    if room["phase"] == "reveal" and now() >= room["reveal_until"]:
-        if room["round"] >= ROUNDS - 1:
-            a, b = room["score"]
-            room["winner"] = 0 if a > b else (1 if b > a else None)
-            room["phase"] = "done"
-        else:
-            room["round"] += 1
-            room["phase"] = "pick"
-            room["shot"] = None
-            room["glove"] = None
-            room["locked"] = [False, False]
-            room["last"] = None
-        room["version"] += 1
-        room["updated"] = now()
+    advance(room)
 
     players = []
     for player in room["players"]:
@@ -211,6 +230,9 @@ def public(room, token=None):
     countdown_ms = 0
     if room["phase"] == "countdown":
         countdown_ms = max(0, int((room["countdown_until"] - now()) * 1000))
+    live_ms = 0
+    if room["phase"] == "live":
+        live_ms = max(0, int((room["live_until"] - now()) * 1000))
     reveal_ms = 0
     if room["phase"] == "reveal":
         reveal_ms = max(0, int((room["reveal_until"] - now()) * 1000))
@@ -227,15 +249,14 @@ def public(room, token=None):
         "score": list(room["score"]),
         "log": [list(x) for x in room["log"]],
         "phase": room["phase"],
-        "locked": list(room["locked"]),
-        # A choice is only echoed back to the player who made it, after locking.
-        "your_shot": room["shot"] if me >= 0 and me == shooter and room["locked"][me] else None,
-        "your_glove": room["glove"] if me >= 0 and me == 1 - shooter and room["locked"][me] else None,
+        # The keeper's gloves are public: that is the real-time part.
+        "glove": [round(room["glove"][0], 1), round(room["glove"][1], 1)],
         "last": room["last"] if room["phase"] in ("reveal", "done") else None,
         "winner": room["winner"],
         "shooter": shooter,
         "keeper": 1 - shooter,
         "countdown_ms": countdown_ms,
+        "live_ms": live_ms,
         "reveal_ms": reveal_ms,
         "messages": room["messages"][-6:],
         "version": room["version"],
@@ -243,39 +264,41 @@ def public(room, token=None):
     }
 
 
-def lock(room, me, x, y):
-    if room["phase"] != "pick":
-        return "Wait for the next kick."
+def move_glove(room, me, x, y):
+    """Live glove update from the keeper, a dozen times a second."""
     if not all(room["players"]):
         return "Waiting for the second player."
-    if me < 0 or me > 1:
-        return "You are not in this room."
-    if room["locked"][me]:
-        return "You already locked in. Waiting for the other player."
+    if room["phase"] not in ("countdown", "live"):
+        return "Wait for the next kick."
+    if me != 1 - (room["round"] % 2):
+        return "You are the shooter."
     try:
         x, y = float(x), float(y)
     except (TypeError, ValueError):
         return "Invalid position."
-
-    shooter = room["round"] % 2
-    if me == shooter:
-        if not (GOAL["l"] + 5 <= x <= GOAL["r"] - 5 and
-                GOAL["t"] + 5 <= y <= GOAL["b"] - 5):
-            return "Aim inside the goal."
-        room["shot"] = [round(x, 1), round(y, 1)]
-    else:
-        if not (GOAL["l"] + GLOVE_OFFSET <= x <= GOAL["r"] - GLOVE_OFFSET and
-                GOAL["t"] + 10 <= y <= GOAL["b"] - 14):
-            return "Move the gloves inside the goal."
-        room["glove"] = [round(x, 1), round(y, 1)]
-
-    room["locked"][me] = True
-    room["version"] += 1
+    x = min(max(x, GOAL["l"] + GLOVE_OFFSET), GOAL["r"] - GLOVE_OFFSET)
+    y = min(max(y, GOAL["t"] + 10), GOAL["b"] - 14)
+    room["glove"] = [round(x, 1), round(y, 1)]
     room["updated"] = now()
-    if all(room["locked"]):
-        room["phase"] = "countdown"
-        room["countdown_until"] = now() + 3.0
-        room["version"] += 1
+    return None
+
+
+def shoot(room, me, x, y):
+    """Fire the kick. The glove position at this instant decides the result."""
+    if not all(room["players"]):
+        return "Waiting for the second player."
+    if room["phase"] != "live":
+        return "Wait for the whistle."
+    if me != room["round"] % 2:
+        return "You are the keeper."
+    try:
+        x, y = float(x), float(y)
+    except (TypeError, ValueError):
+        return "Invalid position."
+    if not (GOAL["l"] + 5 <= x <= GOAL["r"] - 5 and
+            GOAL["t"] + 5 <= y <= GOAL["b"] - 5):
+        return "Aim inside the goal."
+    resolve(room, [round(x, 1), round(y, 1)])
     return None
 
 
@@ -437,14 +460,25 @@ class Handler(BaseHTTPRequestHandler):
                     "room": room["code"], "token": token, "player": me,
                     "state": public(room, token),
                 })
-            if rest == "/penalty/lock":
+            if rest == "/penalty/glove":
                 room = ROOMS.get(ROOM)
                 if not room:
                     return self._json(404, {"error": "Room not found."})
                 me = seat_of(room, data.get("token"))
                 if me < 0:
                     return self._json(403, {"error": "You are not in this room."})
-                err = lock(room, me, data.get("x"), data.get("y"))
+                err = move_glove(room, me, data.get("x"), data.get("y"))
+                if err:
+                    return self._json(409, {"error": err})
+                return self._json(200, {"ok": True})
+            if rest == "/penalty/shoot":
+                room = ROOMS.get(ROOM)
+                if not room:
+                    return self._json(404, {"error": "Room not found."})
+                me = seat_of(room, data.get("token"))
+                if me < 0:
+                    return self._json(403, {"error": "You are not in this room."})
+                err = shoot(room, me, data.get("x"), data.get("y"))
                 if err:
                     return self._json(409, {"error": err})
                 return self._json(200, {"state": public(room, data.get("token"))})
