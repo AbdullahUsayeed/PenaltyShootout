@@ -25,7 +25,8 @@ just open the same link.
 
 - **5 kicks each**, roles swap after every kick, most goals wins (a draw is possible).
 - **Real time** — there is no "lock in" step. The keeper slides the gloves around
-  while the shooter watches and fires the moment a gap opens.
+  while the shooter watches and fires the moment a gap opens — and can still dive
+  while the ball is in the air.
 - **Role-based views** — the shooter sees a behind-the-ball view and the keeper's
   gloves moving live; the keeper sees a behind-the-goal view and drags both gloves.
 - **Server-authoritative** — the shot is settled on the server against the glove
@@ -65,13 +66,14 @@ is coming and hope the shooter picks elsewhere.
 Sound cues: countdown ticks, whistle, the kick, the save and the goal.
 
 ### 5. The reveal
-The ball flies, the gloves are shown where they were at the moment of the shot,
-and the result is:
+The ball takes about **1.15 seconds** to arrive — and the keeper can keep moving
+the gloves the whole way. The result is judged against the glove position at the
+moment the ball gets there:
 
 | Result | How it's judged |
 | --- | --- |
-| **GOAL** ⚽ | Ball is inside the goal and not touching a glove |
-| **SAVED** 🧤 | Ball is within a glove's reach |
+| **GOAL** ⚽ | Ball is inside the goal and not touching the keeper's gloves |
+| **SAVED** 🧤 | Ball is within a glove's reach when it arrives |
 | **MISSED** ✗ | Ball lands outside the goal frame, or the clock ran out |
 
 ### 6. Repeat
@@ -160,10 +162,12 @@ Browser (keeper) ──┘   + glove updates ~14×/s   ─►  server.py  ─►
 - The keeper's client `POST`s its glove position about 14 times a second while
   dragging, and the shooter's client interpolates those updates so the gloves
   glide rather than jump.
-- A kick runs `countdown` (3 s) → `live` (5.5 s) → `reveal` (2.6 s) → next kick.
-- `POST /penalty/shoot` settles the kick **immediately**, against the glove
-  position the server holds at that moment. No shot before the window closes is
-  recorded as a miss.
+- A kick runs `countdown` (3 s) → `live` (5.5 s) → `flight` (1.15 s) → `reveal`
+  (2.4 s) → next kick.
+- `POST /penalty/shoot` starts the flight; the result is settled when the ball
+  **arrives**, against the glove position at that instant, so a late dive counts.
+- Glove saves use the distance to the span between the two gloves, so a shot
+  through the keeper's body is covered too.
 - Results are stored as a per-player list of `true/false` so the scorecard dots
   (⚽ / ✗) stay in sync.
 - The canvas is `640 × 420`. The goal mouth is the rectangle
@@ -208,13 +212,14 @@ Most of the feel lives in a few constants:
 | Where | Constant | Default |
 | --- | --- | --- |
 | `server.py` | `ROUNDS` | `10` (5 kicks each) |
-| `server.py` | `COUNTDOWN_SECS`, `LIVE_SECS`, `REVEAL_SECS` | `3.0`, `5.5`, `2.6` |
+| `server.py` | `COUNTDOWN_SECS`, `LIVE_SECS`, `FLIGHT_SECS`, `REVEAL_SECS` | `3.0`, `5.5`, `1.15`, `2.4` |
 | `server.py` | `GLOVE_RADIUS`, `SAVE_MARGIN` | `30`, `4` |
 | `server.py` | `GLOVE_OFFSET` | `36` |
 | `index.html` | `G` (goal rectangle) | `{l:170,r:470,t:70,b:210}` |
 | `index.html` | `LIVE_SECS` | `5.5` (must match the server) |
 
-Give the shooter more time by raising `LIVE_SECS` in **both** files.
+Give the shooter more time by raising `LIVE_SECS` in **both** files. Give the
+keeper more reaction time by raising `FLIGHT_SECS` in **both** files.
 
 Colours and fonts are CSS variables at the top of `index.html` — change the
 `--pink` / `--bg` values for a different look.

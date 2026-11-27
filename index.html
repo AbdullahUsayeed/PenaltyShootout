@@ -299,6 +299,8 @@ const GO = 36, GR = 30;                         // glove offset / radius (= serv
 const SC = 1.6, SL = 80, GB = 380;              // keeper-view scale / frame
 const VP = 228, KZ = 1.6, SN = GB - VP, CX = 320, MM = 65.6;
 const LIVE_SECS = 5.5;
+const FLIGHT_SECS = 1.15;
+const REVEAL_SECS = 2.4;
 
 const cv = $("cv");
 const ctx = cv.getContext("2d");
@@ -336,6 +338,15 @@ function revealP() {
   if (!S.st || S.st.phase !== "reveal" || !S.revealEnd) return 0;
   return clamp(1 - (S.revealEnd - performance.now()) / S.revealTotal, 0, 1);
 }
+function ballP() {
+  const st = S.st;
+  if (!st) return 0;
+  if (st.phase === "flight") {
+    return clamp(1 - (S.flightEnd - performance.now()) / S.flightTotal, 0, 1);
+  }
+  if (st.phase === "reveal" || st.phase === "done") return 1;
+  return 0;
+}
 function resultText() {
   const st = S.st;
   if (!st || st.phase !== "reveal" || !st.last) return "";
@@ -353,6 +364,8 @@ function applyState(st) {
   if (!prev || newRound) {
     S.aim = null;
     S.shotSent = false;
+    S.flightShot = null;
+    S.flightEnd = 0;
     S.glove = { x: st.glove[0], y: st.glove[1] };
     S.gloveDrawn = { x: S.glove.x, y: S.glove.y };
     S.remote = { x: st.glove[0], y: st.glove[1] };
@@ -381,19 +394,26 @@ function applyState(st) {
     }
   }
 
+  if (st.phase === "flight") {
+    if (!prev || prev.phase !== "flight") {
+      S.flightTotal = FLIGHT_SECS * 1000;
+      S.flightEnd = performance.now() + (st.flight_ms || S.flightTotal);
+      if (st.shot) S.flightShot = { x: st.shot[0], y: st.shot[1] };
+      if (st.you !== st.shooter) sfx.kick();
+    }
+  }
+
   if (st.phase === "reveal" && st.last) {
     if (S.revealRound !== st.last.round) {
       S.revealRound = st.last.round;
-      S.revealTotal = Math.max(900, st.reveal_ms || 2600);
-      S.revealEnd = performance.now() + S.revealTotal;
+      S.revealTotal = REVEAL_SECS * 1000;
+      S.revealEnd = performance.now() + (st.reveal_ms || S.revealTotal);
       const r = st.last.result;
-      const iFired = st.last.shooter === st.you && S.shotSent;
-      if (!iFired && st.last.shot) sfx.kick();
       setTimeout(() => {
         if (r === "goal") sfx.goal();
         else if (r === "saved") sfx.save();
         else sfx.miss();
-      }, 300);
+      }, 120);
     }
   }
   if (st.phase === "countdown") S.revealRound = -1;
@@ -426,7 +446,7 @@ async function poll() {
     if (e.status === 404 || e.status === 403) { hardLeave(false); return; }
   } finally {
     S.fetching = false;
-    const fast = S.st && (S.st.phase === "live" || S.st.phase === "countdown");
+    const fast = S.st && (S.st.phase === "live" || S.st.phase === "countdown" || S.st.phase === "flight");
     schedulePoll(fast ? 250 : 600);
   }
 }
@@ -544,6 +564,11 @@ function statusText() {
       ? "Shoot! Tap a gap before the keeper covers it."
       : "Cover the goal — drag the gloves.";
   }
+  if (st.phase === "flight") {
+    return st.you === st.keeper
+      ? "Dive! Drag the gloves onto the ball."
+      : "Shot away — the keeper is diving.";
+  }
   if (st.phase === "reveal" && st.last) {
     const r = st.last.result;
     if (r === "goal") return st.last.shooter === st.you ? "You scored." : "They scored.";
@@ -634,7 +659,7 @@ function flushGlove(t) {
   if (!S.gloveDirty || S.gloveBusy) return;
   const st = S.st;
   if (!st || st.you !== st.keeper) return;
-  if (st.phase !== "countdown" && st.phase !== "live") return;
+  if (st.phase !== "countdown" && st.phase !== "live" && st.phase !== "flight") return;
   if (t - S.gloveAt < 70) return;
   S.gloveAt = t;
   S.gloveDirty = false;
@@ -792,15 +817,16 @@ function drawShooter() {
 
 function shotBall() {
   const st = S.st;
-  if (st.phase === "reveal" && st.last && st.last.shot) {
-    const p = revealP();
-    const f = Math.min(1, p / .3);
-    const gx = st.last.shot[0], gy = st.last.shot[1];
+  const shot = st.shot || (st.last && st.last.shot) || S.flightShot;
+  const flying = st.phase === "flight" || st.phase === "reveal" || st.phase === "done";
+  if (flying && shot) {
+    const f = ballP();
+    const gx = shot[0], gy = shot[1];
     let x = B0.x + (gx - B0.x) * f;
     let y = B0.y + (gy - B0.y) * f - Math.sin(Math.PI * f) * 30;
     let r = 13 - 3 * f;
-    if (st.last.result === "saved" && f >= 1) {
-      const e = Math.min(1, (p - .3) / .7);
+    if (st.phase === "reveal" && st.last && st.last.result === "saved") {
+      const e = revealP();
       x = gx + Math.sin(e * 9) * 26 * (1 - e);
       y = gy + 38 * e;
       r = 12 - 3 * e;
@@ -897,11 +923,11 @@ function drawKeeper() {
 
   // shooter
   const reveal = st.phase === "reveal";
-  const p = revealP();
-  const kick = reveal && p < .22;
+  const flight = st.phase === "flight";
+  const kick = (flight || reveal) && ballP() < .35;
   const fs = sz(1) * MM * 1.4;
   const fy = yz(1);
-  const sway = !reveal && (st.phase === "live" || st.phase === "countdown")
+  const sway = !flight && !reveal && (st.phase === "live" || st.phase === "countdown")
     ? Math.sin(performance.now() / 300) * fs * .03 : 0;
 
   ctx.lineCap = "round";
@@ -958,9 +984,11 @@ function drawKeeper() {
   // ball coming at you
   let bx = CX, by = yz(.88), br = Math.max(7, 24 * sz(.88));
   let gx = CX, gy = by + br * .9;
-  if (reveal && st.last && st.last.shot) {
-    const T = toScreenK(st.last.shot[0], st.last.shot[1]);
-    const t2 = Math.min(1, p / .32);
+  const shot = st.shot || (st.last && st.last.shot) || S.flightShot;
+  const flying = flight || reveal || st.phase === "done";
+  if (flying && shot) {
+    const T = toScreenK(shot[0], shot[1]);
+    const t2 = ballP();
     const s = sz(.88 * (1 - t2));
     const Hh = (GB - T.y) * t2 + Math.sin(Math.PI * t2) * 30;
     bx = CX + (T.x - CX) * t2 * s;
@@ -968,8 +996,8 @@ function drawKeeper() {
     br = Math.max(7, 24 * s);
     gx = bx;
     gy = VP + SN * s;
-    if (st.last.result === "saved" && t2 >= 1) {
-      const e = Math.min(1, (p - .32) / .68);
+    if (reveal && st.last && st.last.result === "saved") {
+      const e = revealP();
       bx = T.x - Math.sin(e * 8) * 40 * e;
       by = T.y + 50 * e;
       br = 24 / (1 + 2 * e);

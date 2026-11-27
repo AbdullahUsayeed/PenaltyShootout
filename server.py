@@ -36,7 +36,8 @@ ROUNDS_PER_SIDE = ROUNDS // 2
 
 COUNTDOWN_SECS = 3.0    # 3-2-1 before each kick
 LIVE_SECS = 5.5         # the shooter may fire at any moment during this window
-REVEAL_SECS = 2.6       # ball flight + result banner
+FLIGHT_SECS = 1.15      # ball travel time - the keeper can still dive during this
+REVEAL_SECS = 2.4       # result banner
 
 # Goal + glove geometry in canvas coordinates (canvas is 640 x 420).
 GOAL = {"l": 170, "r": 470, "t": 70, "b": 210}
@@ -139,11 +140,22 @@ def start_kick(room):
     room["phase"] = "countdown"
     room["countdown_until"] = now() + COUNTDOWN_SECS
     room["live_until"] = 0
+    room["flight_until"] = 0
     room["reveal_until"] = 0
+    room["shot"] = None
     room["glove"] = [320.0, 170.0]
     room["last"] = None
     room["version"] += 1
     room["updated"] = now()
+
+
+def point_span(px, py, ax, ay, bx, by):
+    """Distance from a point to the span between the keeper's gloves."""
+    vx, vy = bx - ax, by - ay
+    wx, wy = px - ax, py - ay
+    length2 = vx * vx + vy * vy
+    t = 0.0 if length2 == 0 else max(0.0, min(1.0, (wx * vx + wy * vy) / length2))
+    return math.hypot(px - (ax + t * vx), py - (ay + t * vy))
 
 
 def judge(shot, glove):
@@ -156,15 +168,15 @@ def judge(shot, glove):
               GOAL["t"] + 5 <= y <= GOAL["b"] - 5)
     if not inside:
         return "miss"
-    near = min(math.hypot(x - (gx - GLOVE_OFFSET), y - gy),
-               math.hypot(x - (gx + GLOVE_OFFSET), y - gy))
+    near = point_span(x, y, gx - GLOVE_OFFSET, gy, gx + GLOVE_OFFSET, gy)
     return "saved" if near <= GLOVE_RADIUS + SAVE_MARGIN else "goal"
 
 
-def resolve(room, shot):
-    """Settle a kick right now, against the glove position at this instant."""
+def resolve(room):
+    """Settle the kick using the shot and the glove position at this instant."""
     shooter = room["round"] % 2
     keeper = 1 - shooter
+    shot = room["shot"]
     glove = [round(room["glove"][0], 1), round(room["glove"][1], 1)]
     result = judge(shot, glove)
     if result == "goal":
@@ -181,12 +193,13 @@ def resolve(room, shot):
     room["phase"] = "reveal"
     room["reveal_until"] = now() + REVEAL_SECS
     room["live_until"] = 0
+    room["flight_until"] = 0
     room["version"] += 1
     room["updated"] = now()
 
 
 def advance(room):
-    """Move the kick along: countdown -> live -> reveal -> next kick."""
+    """Move the kick along: countdown -> live -> flight -> reveal -> next kick."""
     if not all(room["players"]):
         return
     t = now()
@@ -196,7 +209,9 @@ def advance(room):
         room["version"] += 1
         room["updated"] = t
     if room["phase"] == "live" and t >= room["live_until"]:
-        resolve(room, None)
+        resolve(room)                      # no shot in time -> miss
+    if room["phase"] == "flight" and t >= room["flight_until"]:
+        resolve(room)                      # ball arrives -> glove decides
     if room["phase"] == "reveal" and t >= room["reveal_until"]:
         if room["round"] >= ROUNDS - 1:
             a, b = room["score"]
@@ -233,6 +248,9 @@ def public(room, token=None):
     live_ms = 0
     if room["phase"] == "live":
         live_ms = max(0, int((room["live_until"] - now()) * 1000))
+    flight_ms = 0
+    if room["phase"] == "flight":
+        flight_ms = max(0, int((room["flight_until"] - now()) * 1000))
     reveal_ms = 0
     if room["phase"] == "reveal":
         reveal_ms = max(0, int((room["reveal_until"] - now()) * 1000))
@@ -251,12 +269,16 @@ def public(room, token=None):
         "phase": room["phase"],
         # The keeper's gloves are public: that is the real-time part.
         "glove": [round(room["glove"][0], 1), round(room["glove"][1], 1)],
+        # The shot is public from the moment it leaves the boot: the keeper
+        # needs to see the ball to dive at it.
+        "shot": room["shot"] if room["phase"] in ("flight", "reveal", "done") else None,
         "last": room["last"] if room["phase"] in ("reveal", "done") else None,
         "winner": room["winner"],
         "shooter": shooter,
         "keeper": 1 - shooter,
         "countdown_ms": countdown_ms,
         "live_ms": live_ms,
+        "flight_ms": flight_ms,
         "reveal_ms": reveal_ms,
         "messages": room["messages"][-6:],
         "version": room["version"],
@@ -268,7 +290,7 @@ def move_glove(room, me, x, y):
     """Live glove update from the keeper, a dozen times a second."""
     if not all(room["players"]):
         return "Waiting for the second player."
-    if room["phase"] not in ("countdown", "live"):
+    if room["phase"] not in ("countdown", "live", "flight"):
         return "Wait for the next kick."
     if me != 1 - (room["round"] % 2):
         return "You are the shooter."
@@ -284,7 +306,7 @@ def move_glove(room, me, x, y):
 
 
 def shoot(room, me, x, y):
-    """Fire the kick. The glove position at this instant decides the result."""
+    """Fire the kick. The ball flies for FLIGHT_SECS; the keeper can still dive."""
     if not all(room["players"]):
         return "Waiting for the second player."
     if room["phase"] != "live":
@@ -298,7 +320,12 @@ def shoot(room, me, x, y):
     if not (GOAL["l"] + 5 <= x <= GOAL["r"] - 5 and
             GOAL["t"] + 5 <= y <= GOAL["b"] - 5):
         return "Aim inside the goal."
-    resolve(room, [round(x, 1), round(y, 1)])
+    room["shot"] = [round(x, 1), round(y, 1)]
+    room["phase"] = "flight"
+    room["flight_until"] = now() + FLIGHT_SECS
+    room["live_until"] = 0
+    room["version"] += 1
+    room["updated"] = now()
     return None
 
 
