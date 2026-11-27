@@ -29,7 +29,7 @@ PORT = int(os.environ.get("PORT", "8000"))
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
 ONLINE_WINDOW = 15      # seconds before a player is shown as offline
-IDLE_TAKEOVER = 120     # seconds before an idle seat can be replaced
+IDLE_TAKEOVER = 60      # seconds before an idle seat can be replaced
 ROOM = "PENALTY"
 ROUNDS = 10             # 5 kicks each
 ROUNDS_PER_SIDE = ROUNDS // 2
@@ -85,9 +85,16 @@ def seat_of(room, token):
     return -1
 
 
-def new_room(name):
+def new_room(name, role=None):
     cleanup()
     token = secrets.token_urlsafe(24)
+    seat = 1 if role == "keeper" else 0
+    players = [None, None]
+    players[seat] = {
+        "name": clean_name(name, "Player %d" % (seat + 1)),
+        "token": token,
+        "last_seen": now(),
+    }
     room = {
         "code": ROOM,
         "created": now(),
@@ -105,13 +112,10 @@ def new_room(name):
         "reveal_until": 0,
         "winner": None,
         "messages": ["New shootout. 5 kicks each. Roles swap after every kick."],
-        "players": [
-            {"name": clean_name(name, "Player 1"), "token": token, "last_seen": now()},
-            None,
-        ],
+        "players": players,
     }
     ROOMS[ROOM] = room
-    return room, token, 0
+    return room, token, seat
 
 
 def reset(room, note="New shootout. 5 kicks each. Roles swap after every kick."):
@@ -207,6 +211,9 @@ def public(room, token=None):
     countdown_ms = 0
     if room["phase"] == "countdown":
         countdown_ms = max(0, int((room["countdown_until"] - now()) * 1000))
+    reveal_ms = 0
+    if room["phase"] == "reveal":
+        reveal_ms = max(0, int((room["reveal_until"] - now()) * 1000))
 
     return {
         "game": "penalty",
@@ -229,6 +236,7 @@ def public(room, token=None):
         "shooter": shooter,
         "keeper": 1 - shooter,
         "countdown_ms": countdown_ms,
+        "reveal_ms": reveal_ms,
         "messages": room["messages"][-6:],
         "version": room["version"],
         "server_time": int(now()),
@@ -271,11 +279,11 @@ def lock(room, me, x, y):
     return None
 
 
-def join(token, name):
+def join(token, name, role=None):
     cleanup()
     room = ROOMS.get(ROOM)
     if not room:
-        return new_room(name) + (None,)
+        return new_room(name, role) + (None,)
 
     me = seat_of(room, token)
     if me >= 0:
@@ -287,37 +295,38 @@ def join(token, name):
         room["messages"].append(f"{room['players'][me]['name']} reconnected.")
         return room, room["players"][me]["token"], me, None
 
-    for i in (0, 1):
-        if room["players"][i] is None:
-            tok = secrets.token_urlsafe(24)
-            room["players"][i] = {
-                "name": clean_name(name, f"Player {i + 1}"),
-                "token": tok,
-                "last_seen": now(),
-            }
-            reset(room)
-            room["messages"].append(f"Player {i + 1} joined.")
-            room["version"] += 1
-            room["updated"] = now()
-            return room, tok, i, None
-
-    # Both seats taken: free a seat that has been idle for a while.
+    # Free any seat that has been idle long enough.
     for i, player in enumerate(room["players"]):
         if player and now() - player["last_seen"] > IDLE_TAKEOVER:
-            tok = secrets.token_urlsafe(24)
-            room["players"][i] = {
-                "name": clean_name(name, f"Player {i + 1}"),
-                "token": tok,
-                "last_seen": now(),
-            }
-            reset(room, "An idle phone was replaced. New shootout.")
-            room["messages"].append(f"Player {i + 1} joined.")
-            room["version"] += 1
-            room["updated"] = now()
-            return room, tok, i, None
+            room["players"][i] = None
 
-    return None, None, None, ("Both seats are taken. If the other device is closed, "
-                              "wait two minutes and reload.")
+    taken = ("Both seats are taken. If the other device is closed, "
+             "wait a minute and try again.")
+
+    if role in ("shooter", "keeper"):
+        seat = 1 if role == "keeper" else 0
+        other = 1 - seat
+        other_role = "keeper" if other == 1 else "shooter"
+        if room["players"][seat] is not None:
+            if room["players"][other] is None:
+                return None, None, None, (f"The {role} seat is taken. Join as {other_role}.")
+            return None, None, None, taken
+    else:
+        seat = 0 if room["players"][0] is None else 1
+        if room["players"][seat] is not None:
+            return None, None, None, taken
+
+    tok = secrets.token_urlsafe(24)
+    room["players"][seat] = {
+        "name": clean_name(name, f"Player {seat + 1}"),
+        "token": tok,
+        "last_seen": now(),
+    }
+    reset(room)
+    room["messages"].append(f"Player {seat + 1} joined.")
+    room["version"] += 1
+    room["updated"] = now()
+    return room, tok, seat, None
 
 
 def leave(room, me):
@@ -420,7 +429,7 @@ class Handler(BaseHTTPRequestHandler):
 
         with LOCK:
             if rest == "/penalty/join":
-                room, token, me, err = join(data.get("token"), data.get("name"))
+                room, token, me, err = join(data.get("token"), data.get("name"), data.get("role"))
                 if err:
                     status = 409 if ("full" in err.lower() or "taken" in err.lower()) else 404
                     return self._json(status, {"error": err})

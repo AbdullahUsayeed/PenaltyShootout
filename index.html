@@ -2,862 +2,1074 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a001a">
+<meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="description" content="A free two-player online penalty shootout. Shooter taps a target, keeper drags the gloves, both choices stay hidden until the 3-2-1 reveal.">
-<title>Penalty Shootout · two-player online game</title>
+<meta name="description" content="A free two-player online penalty shootout. Join as shooter or keeper, lock in your choice, and watch the 3-2-1 reveal.">
+<title>Penalty Shootout · two-player online</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BD%3C/text%3E%3C/svg%3E">
 <style>
 :root{
   --bg:#1a001a;--bg2:#3d004d;--pink:#FF69B4;--pink-l:#FFB6C1;
   --text:#FFD6E8;--muted:#c98fb3;--card:rgba(45,0,45,.78);
-  --ink:#22301f;--red:#d6402f;--blue:#2a6fd1;
+  --edge:rgba(255,105,180,.24);--blue:#2a6fd1;
 }
 *{box-sizing:border-box}
-html,body{margin:0}
-body{
-  background:radial-gradient(circle at 50% 0%,var(--bg2) 0%,var(--bg) 62%);
-  color:var(--text);min-height:100vh;min-height:100dvh;
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
-  -webkit-tap-highlight-color:transparent;
-}
 [hidden]{display:none!important}
-a{color:var(--pink-l)}
-main{max-width:660px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 14px calc(34px + env(safe-area-inset-bottom))}
-.top{display:flex;align-items:center;gap:8px;margin-bottom:12px}
-.back{color:var(--pink-l);text-decoration:none;font-size:13px;opacity:.9;white-space:nowrap}
-.back:active{opacity:.6}
-.title{font-weight:800;letter-spacing:.4px;margin-left:auto;color:#fff}
-.leave{font:600 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--pink-l);background:rgba(255,105,180,.12);border:1px solid rgba(255,105,180,.35);border-radius:999px;padding:7px 12px;cursor:pointer;margin-left:4px}
-.leave:active{opacity:.6}
-.panel{background:var(--card);border:1px solid rgba(255,105,180,.25);border-radius:20px;padding:22px 20px;box-shadow:0 18px 50px rgba(0,0,0,.28);backdrop-filter:blur(12px)}
-.eyebrow{font-size:11px;letter-spacing:2.4px;text-transform:uppercase;color:var(--pink);margin:0 0 8px}
-h1{font-size:clamp(24px,7vw,32px);line-height:1.12;margin:0 0 10px;color:#fff}
-.sub{color:var(--muted);font-size:14px;line-height:1.5;margin:0 0 8px}
-.small{font-size:12px;color:var(--muted)}
-.msg{min-height:1.4em;font-size:13px;color:var(--pink-l);margin:14px 0 0}
-.waitdots{display:flex;gap:6px;margin:18px 0 4px}
-.waitdots span{width:7px;height:7px;border-radius:50%;background:var(--pink);animation:blink 1.2s infinite}
-.waitdots span:nth-child(2){animation-delay:.18s}
-.waitdots span:nth-child(3){animation-delay:.36s}
-@keyframes blink{0%,100%{opacity:.2}50%{opacity:1}}
-.row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
-button{font:inherit;cursor:pointer;border-radius:12px;border:1px solid transparent;padding:11px 15px;transition:transform .12s,opacity .2s}
-button:active{transform:scale(.97)}
-button:disabled{opacity:.4;cursor:default;transform:none}
-.primary{background:var(--pink);color:#2a001f;font-weight:800}
-.secondary{background:rgba(255,105,180,.16);border-color:rgba(255,105,180,.45);color:var(--text);font-weight:700}
-.ghost{background:transparent;border-color:rgba(255,255,255,.18);color:var(--text);font-weight:600}
-.score{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
-.pcard{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:9px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0}
-.pcard.on{border-color:var(--pink);background:rgba(255,105,180,.13);box-shadow:0 0 22px rgba(255,105,180,.12)}
-.pcard b{display:block;font-size:13px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pcard small{display:block;font-size:10.5px;color:var(--muted);letter-spacing:.4px}
-.num{text-align:right}
-.num .g{font-size:28px;font-weight:800;line-height:1;color:var(--pc,#fff)}
-.num .dots{font-size:11px;letter-spacing:1px;white-space:nowrap;margin-top:3px}
-.role{max-width:640px;margin:0 auto 10px;border-radius:12px;padding:8px 14px;display:flex;flex-direction:column;gap:2px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);text-align:center}
-.role b{font-size:12px;letter-spacing:2px;color:#fff}
-.role small{font-size:11px;color:var(--muted)}
-.role.shoot{border-color:rgba(255,105,180,.55);background:rgba(255,105,180,.14)}
-.role.keep{border-color:rgba(42,111,209,.6);background:rgba(42,111,209,.14)}
-.role-pill{display:inline-block;margin:2px 0 4px;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid rgba(255,255,255,.15)}
-.role-pill.shoot{background:rgba(255,105,180,.16);border-color:rgba(255,105,180,.5);color:#fff}
-.role-pill.keep{background:rgba(42,111,209,.16);border-color:rgba(42,111,209,.6);color:#fff}
-.canvas-wrap{position:relative;max-width:640px;margin:0 auto}
-canvas{width:100%;max-width:640px;display:block;margin:0 auto;border:3px solid var(--ink);border-radius:12px;background:#2f8f3a;touch-action:none}
-.countdown{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(26,0,26,.3);border-radius:12px;pointer-events:none;color:#fff}
-.countdown span{font:800 clamp(70px,22vw,116px)/1 Georgia,"Times New Roman",serif;text-shadow:0 0 40px #FF69B4,0 8px 26px #000}
-.countdown span.tick{animation:cd .5s ease}
-.countdown small{font-size:10px;letter-spacing:4px;color:var(--pink-l);margin-top:4px}
-@keyframes cd{from{transform:scale(1.4);opacity:.35}to{transform:scale(1);opacity:1}}
-.lockbar{display:flex;gap:8px;margin:10px auto 0;max-width:640px}
-.lockbar .primary{flex:1;padding:14px;font-size:16px}
-.hint{text-align:center;font-size:12px;color:var(--muted);margin:10px 0 0}
-#msg{margin:10px 0 0;min-height:2.6em;text-align:center;font-size:14px;color:var(--text)}
-.actions{display:flex;justify-content:center;gap:8px;margin-top:10px}
-.help{margin:10px 0 0;font-size:11.5px;color:var(--muted);text-align:center;line-height:1.5}
-.howto{margin:16px 0 0;font-size:12.5px;color:var(--muted);line-height:1.55;border-top:1px solid rgba(255,105,180,.18);padding-top:12px}
-.howto summary{cursor:pointer;color:var(--pink-l);font-weight:700;font-size:12px;letter-spacing:.4px;text-transform:uppercase}
-.howto ol{margin:10px 0 0;padding-left:20px}
-.howto li{margin:0 0 7px}
-.howto b{color:#fff}
-.howto .tip{margin:10px 0 0;font-style:italic;opacity:.85}
-.toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b002b;color:#fff;border:1px solid rgba(255,105,180,.45);padding:11px 16px;border-radius:999px;font-size:13px;z-index:90;box-shadow:0 10px 30px #0008;max-width:90vw;text-align:center}
-@media(max-width:380px){.num .g{font-size:24px}.pcard{padding:8px}}
+html,body{margin:0;min-height:100%}
+body{
+  background:
+    radial-gradient(900px 520px at 50% -140px,#67005c 0%,transparent 62%),
+    linear-gradient(170deg,var(--bg) 0%,var(--bg2) 60%,#22001f 100%);
+  background-attachment:fixed;
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  -webkit-tap-highlight-color:transparent;
+  padding:calc(14px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom));
+}
+#app{width:100%;max-width:660px;margin:0 auto}
+
+/* ---------------- entry ---------------- */
+.entry{
+  min-height:calc(100dvh - 34px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  display:flex;flex-direction:column;justify-content:center;gap:12px;
+  text-align:center;max-width:400px;margin:0 auto;
+}
+.mark{font-size:44px;line-height:1;filter:drop-shadow(0 8px 18px #0007)}
+.entry h1{
+  margin:6px 0 0;font-size:clamp(28px,8.4vw,38px);line-height:1.03;letter-spacing:-.02em;
+  background:linear-gradient(100deg,#fff 0%,var(--pink-l) 44%,var(--pink) 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.entry .sub{margin:0 0 10px;color:var(--muted);font-size:14px}
+.pick{
+  display:flex;align-items:center;gap:14px;width:100%;
+  padding:17px 18px;border-radius:20px;border:1px solid;
+  color:#fff;font:inherit;cursor:pointer;text-align:left;
+  transition:transform .12s ease,box-shadow .2s ease,filter .2s ease;
+  box-shadow:0 14px 34px #0005;
+}
+.pick:active{transform:scale(.985)}
+.pick.shoot{
+  border-color:rgba(255,105,180,.55);
+  background:linear-gradient(135deg,rgba(255,105,180,.26),rgba(255,105,180,.07));
+}
+.pick.keep{
+  border-color:rgba(42,111,209,.7);
+  background:linear-gradient(135deg,rgba(42,111,209,.3),rgba(42,111,209,.08));
+}
+.pick .ico{font-size:27px;line-height:1;flex:none;width:34px;text-align:center}
+.pick b{display:block;font-size:17px;letter-spacing:-.01em}
+.pick small{display:block;font-size:12px;color:var(--muted);margin-top:3px}
+.pick[disabled]{opacity:.55;cursor:default}
+.fine{margin:10px 0 0;font-size:11.5px;color:var(--muted);letter-spacing:.2px}
+
+/* ---------------- match ---------------- */
+#match{
+  display:flex;flex-direction:column;justify-content:center;
+  min-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+.hud{display:flex;align-items:center;gap:10px;margin:0 2px 8px}.scoreline{
+  display:flex;align-items:baseline;gap:10px;font-weight:800;font-size:30px;line-height:1;
+  letter-spacing:-.02em;color:#fff;
+}
+.scoreline .dash{color:var(--pink);font-size:22px;opacity:.8}
+.scoreline .you{color:var(--pink-l)}
+.hud .spacer{flex:1}
+.icon{
+  width:38px;height:38px;border-radius:12px;border:1px solid var(--edge);
+  background:rgba(255,255,255,.05);color:var(--text);font-size:16px;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;font-family:inherit;
+}
+.icon:active{transform:scale(.95)}
+.subline{display:flex;justify-content:space-between;margin:0 3px 8px;font-size:12px;color:var(--muted)}
+.subline b{color:var(--pink-l);font-weight:700}
+
+.stage{position:relative;border-radius:20px;overflow:hidden;box-shadow:0 20px 46px #0007;background:#0d1a12}
+canvas{display:block;width:100%;height:auto;touch-action:none}
+.stage.shoot canvas{cursor:crosshair}
+.stage.keep canvas{cursor:grab}
+
+.overlay{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  background:rgba(12,0,14,.4);padding:16px;
+}
+.ocard{
+  width:100%;max-width:290px;text-align:center;
+  background:rgba(38,0,38,.94);border:1px solid var(--edge);border-radius:18px;
+  padding:16px 16px 14px;box-shadow:0 18px 44px #0008;
+}
+.ocard p{margin:0 0 14px;font-size:16px;font-weight:700;color:#fff;line-height:1.35}
+.ocard small{display:block;margin:0 0 14px;font-size:12px;color:var(--muted)}
+.spin{
+  width:26px;height:26px;margin:2px auto 14px;border-radius:50%;
+  border:3px solid rgba(255,105,180,.25);border-top-color:var(--pink);
+  animation:spin .9s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.btn{
+  width:100%;padding:13px 16px;border-radius:14px;border:1px solid transparent;
+  font:inherit;font-weight:800;font-size:15px;cursor:pointer;
+}
+.btn.primary{background:linear-gradient(135deg,#ff7fbe,#ff3d9a);color:#2b0020;box-shadow:0 10px 26px rgba(255,61,154,.35)}
+.btn.ghost{background:rgba(28,0,28,.92);border-color:var(--edge);color:var(--muted);margin-top:8px;font-weight:700}
+.btn:active{transform:scale(.985)}
+
+/* waiting: a compact bar at the top, so the pitch stays visible */
+#wait{align-items:flex-start;background:linear-gradient(180deg,rgba(12,0,14,.8),rgba(12,0,14,0) 76%)}
+.waitbar{
+  display:flex;align-items:center;gap:10px;max-width:none;width:100%;
+  padding:9px 10px 9px 12px;border-radius:14px;text-align:left;
+}
+.waitbar .spin{width:16px;height:16px;margin:0;border-width:2px;flex:none}
+.waitbar p{margin:0;font-size:13px;font-weight:700;flex:1;line-height:1.2}
+.waitbar .btn{
+  width:auto;margin:0;padding:7px 11px;font-size:12px;border-radius:10px;
+  flex:none;font-weight:700;
+}
+
+.lockbtn{
+  width:100%;margin-top:10px;padding:16px;border-radius:18px;border:1px solid rgba(42,111,209,.7);
+  background:linear-gradient(135deg,#3b86e8,#2459b8);color:#fff;font:inherit;font-weight:800;font-size:16px;
+  cursor:pointer;box-shadow:0 14px 32px rgba(36,89,184,.35);
+}
+.lockbtn:active{transform:scale(.985)}
+.status{
+  min-height:20px;margin:10px 2px 0;text-align:center;font-size:13px;color:var(--muted);line-height:1.45;
+}
+.status b{color:#fff}
+
+.toast{
+  position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  background:#2b002b;color:#fff;border:1px solid rgba(255,105,180,.45);
+  padding:11px 16px;border-radius:999px;font-size:13px;z-index:90;
+  box-shadow:0 10px 30px #0008;max-width:90vw;text-align:center;
+}
 </style>
 </head>
 <body>
-<main>
-  <div class="top">
-    <a class="back" href="./">⚽ Penalty Shootout</a>
-    <div class="title" aria-hidden="true"></div>
-    <button id="snd" class="leave" aria-label="Sound">🔊</button>
-    <button id="leave" class="leave" hidden>Leave</button>
-  </div>
+<div id="app">
 
-  <section id="waiting" class="panel" hidden>
-    <p class="eyebrow">Two players · one shared room</p>
-    <h1 id="wait-title">You're in.</h1>
-    <p class="sub" id="wait-text">Joining…</p>
-    <div id="wait-role" class="role-pill" hidden></div>
-    <div class="waitdots"><span></span><span></span><span></span></div>
-    <p class="small" id="wait-hint">Open this same page on the other device. The first player shoots, the second keeps — no code, no sign-up.</p>
-    <div class="row-actions">
-      <button id="retry" class="secondary">Try again</button>
-      <button id="leave-wait" class="ghost">Leave</button>
-    </div>
-    <p id="wait-msg" class="msg" aria-live="polite"></p>
-    <details class="howto" open>
-      <summary>How to play</summary>
-      <ol>
-        <li><b>Open this link on two devices.</b> The first one to join shoots first; the second keeps.</li>
-        <li><b>Shooter:</b> tap anywhere inside the goal to lock in your shot.</li>
-        <li><b>Keeper:</b> drag the gloves across the goal, then tap <b>Lock gloves</b>.</li>
-        <li>Both choices stay secret. When both players lock, a <b>3 · 2 · 1</b> countdown reveals the kick and the ball flies.</li>
-        <li><b>5 kicks each.</b> A goal is a point. Roles swap after every kick. Most goals after 10 kicks wins; a draw is possible.</li>
-      </ol>
-      <p class="tip">Tip: testing alone? Open the page in a normal window and a private window — you play both roles.</p>
-    </details>
+  <!-- ============ entry: two buttons, nothing else ============ -->
+  <section id="entry" class="entry">
+    <div class="mark" aria-hidden="true">⚽</div>
+    <h1>Penalty Shootout</h1>
+    <p class="sub">Two players. One phone each.</p>
+
+    <button id="join-shooter" class="pick shoot">
+      <span class="ico" aria-hidden="true">🎯</span>
+      <span><b>Join as shooter</b><small>You take the first kick</small></span>
+    </button>
+
+    <button id="join-keeper" class="pick keep">
+      <span class="ico" aria-hidden="true">🧤</span>
+      <span><b>Join as keeper</b><small>You face the first kick</small></span>
+    </button>
+
+    <p class="fine">5 kicks each · roles swap after every kick</p>
   </section>
 
-  <section id="game" hidden>
-    <div class="score">
-      <div class="pcard" id="pl0" style="--pc:#d6402f">
-        <div><b id="n0">You</b><small id="r0">Shooting</small></div>
-        <div class="num"><div class="g" id="g0">0</div><div class="dots" id="p0">· · · · ·</div></div>
+  <!-- ============ match ============ -->
+  <section id="match" hidden>
+    <div class="hud">
+      <div class="scoreline">
+        <span class="you" id="sc-you">0</span>
+        <span class="dash">–</span>
+        <span id="sc-them">0</span>
       </div>
-      <div class="pcard" id="pl1" style="--pc:#2a6fd1">
-        <div><b id="n1">Player 2</b><small id="r1">Keeping</small></div>
-        <div class="num"><div class="g" id="g1">0</div><div class="dots" id="p1">· · · · ·</div></div>
+      <div class="spacer"></div>
+      <button id="mute" class="icon" aria-label="Sound">🔊</button>
+      <button id="leave" class="icon" aria-label="Leave">✕</button>
+    </div>
+
+    <div class="subline">
+      <span id="kickline">Kick 1 of 10</span>
+      <span><b id="roleline">You're shooting</b></span>
+    </div>
+
+    <div class="stage" id="stage">
+      <canvas id="cv" width="640" height="420" aria-label="Penalty pitch"></canvas>
+
+      <div id="wait" class="overlay" hidden>
+        <div class="ocard waitbar">
+          <div class="spin"></div>
+          <p id="wait-title">Waiting for the keeper…</p>
+          <button id="cancel" class="btn ghost">Cancel</button>
+        </div>
+      </div>
+
+      <div id="over" class="overlay" hidden>
+        <div class="ocard">
+          <p id="over-title">You win 4–3</p>
+          <button id="again" class="btn primary">Play again</button>
+          <button id="over-leave" class="btn ghost">Leave</button>
+        </div>
       </div>
     </div>
 
-    <div id="role" class="role" hidden><b id="role-main"></b><small id="role-sub"></small></div>
-
-    <div class="canvas-wrap">
-      <canvas id="cv" width="640" height="420" aria-label="Penalty view"></canvas>
-      <div id="countdown" class="countdown" hidden>
-        <span id="countdown-num">3</span>
-        <small>GET READY</small>
-      </div>
-    </div>
-
-    <div class="lockbar">
-      <button id="lockgloves" class="primary" hidden>Lock gloves</button>
-    </div>
-    <p id="hint" class="hint"></p>
-    <p id="msg" aria-live="polite">Waiting…</p>
-    <div class="actions">
-      <button id="reset" class="secondary" hidden>New shootout</button>
-    </div>
-    <details class="howto">
-      <summary>How to play</summary>
-      <ol>
-        <li><b>Shooter:</b> tap a spot inside the goal. Your target locks immediately and stays hidden from the keeper.</li>
-        <li><b>Keeper:</b> drag the gloves, then tap <b>Lock gloves</b>. Your position stays hidden from the shooter.</li>
-        <li>When both are locked: <b>3 · 2 · 1</b> → the ball flies. Glove contact = save; outside the goal = miss.</li>
-        <li>Roles swap every kick. 5 kicks each, most goals wins.</li>
-      </ol>
-    </details>
+    <button id="lock" class="lockbtn" hidden>Lock gloves</button>
+    <p id="status" class="status" aria-live="polite"></p>
   </section>
-</main>
+</div>
+
 <div id="toast" class="toast" hidden></div>
 
 <script>
-(() => {
-  "use strict";
-  const API = "game-api";
-  const SESSION = "penalty-session";
-  const $ = id => document.getElementById(id);
-  const cv = $("cv"), ctx = cv.getContext("2d");
-  const W = 640, H = 420;
-  const G = {l: 170, r: 470, t: 70, b: 210};
-  const B0 = {x: 320, y: 345};
-  const GO = 36, GR = 30;
-  const COL = ["#d6402f", "#2a6fd1"];
-  const SC = 1.6, SL = 80, GB = 380;
+/* ============================================================ helpers */
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
-  let state = null, room = "", token = "", me = -1;
-  let pollTimer = null, retryTimer = null, joining = false, busy = false, toastTimer = null;
-  let lastPhase = "", lastRound = -1, dragging = false;
-  let countdownTimer = null, countdownEnd = 0, lastCount = "";
-  let revealKey = "", revealT = 0, lastTs = 0;
+/* Served from /games/penalty/ on raisa.usayeed.com, or from a subdomain root. */
+const API = location.pathname.indexOf("/games/") === 0 ? "/game-api" : "game-api";
 
-  const msg = $("msg"), waiting = $("waiting"), game = $("game"), toastEl = $("toast");
-  const roleEl = $("role"), roleMain = $("role-main"), roleSub = $("role-sub");
-  const waitRole = $("wait-role"), countdownEl = $("countdown"), countdownNum = $("countdown-num");
-  const lockBtn = $("lockgloves"), resetBtn = $("reset"), hint = $("hint");
-
-  /* ---------- sound ---------- */
-  let AC = null, muted = false;
-  function audio() {
-    try {
-      AC = AC || new (window.AudioContext || window.webkitAudioContext)();
-      if (AC.state === "suspended") AC.resume();
-    } catch (e) {}
-    return AC;
+async function api(path, body) {
+  const opt = { cache: "no-store", headers: {} };
+  if (body !== undefined) {
+    opt.method = "POST";
+    opt.headers["Content-Type"] = "application/json";
+    opt.body = JSON.stringify(body);
   }
-  function beep(f, d, v) {
-    if (muted) return;
-    const a = audio(); if (!a) return;
-    const t = a.currentTime, o = a.createOscillator(), g = a.createGain();
-    o.frequency.value = f;
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(v, t + .01);
-    g.gain.exponentialRampToValueAtTime(.001, t + d);
-    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + .02);
+  const res = await fetch(API + path, opt);
+  let data = {};
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok) {
+    const err = new Error(data.error || ("Request failed (" + res.status + ")"));
+    err.status = res.status;
+    throw err;
   }
-  function noise(a, d) {
-    const n = a.sampleRate * d | 0, b = a.createBuffer(1, n, a.sampleRate), c = b.getChannelData(0);
-    for (let i = 0; i < n; i++) c[i] = Math.random() * 2 - 1;
-    const s = a.createBufferSource(); s.buffer = b; return s;
+  return data;
+}
+
+/* ============================================================ sound */
+let AC = null;
+let muted = localStorage.getItem("ps2-muted") === "1";
+
+function audio() {
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === "suspended") AC.resume();
+  } catch (e) { AC = null; }
+  return AC;
+}
+function tone(f0, f1, dur, vol, type) {
+  if (muted) return;
+  const a = audio(); if (!a) return;
+  const t0 = a.currentTime;
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = type || "sine";
+  o.frequency.setValueAtTime(f0, t0);
+  if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t0 + dur * .85);
+  g.gain.setValueAtTime(.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + .012);
+  g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+  o.connect(g); g.connect(a.destination);
+  o.start(t0); o.stop(t0 + dur + .03);
+}
+function noise(dur, vol, cutoff, type) {
+  if (muted) return;
+  const a = audio(); if (!a) return;
+  const n = Math.floor(a.sampleRate * dur);
+  const buf = a.createBuffer(1, n, a.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const src = a.createBufferSource(); src.buffer = buf;
+  const f = a.createBiquadFilter();
+  f.type = type || "bandpass"; f.frequency.value = cutoff || 900; f.Q.value = .8;
+  const g = a.createGain(); g.gain.value = vol;
+  src.connect(f); f.connect(g); g.connect(a.destination);
+  src.start();
+}
+const sfx = {
+  tap()   { tone(700, 900, .06, .12, "triangle"); },
+  tick()  { tone(640, 640, .1, .2, "square"); },
+  go()    { tone(2400, 2480, .22, .16, "sine"); noise(.42, .1, 2600, "highpass"); },
+  kick()  { tone(210, 68, .17, .45, "sine"); noise(.09, .3, 850, "bandpass"); },
+  save()  { tone(160, 48, .3, .55, "sine"); noise(.14, .3, 520, "lowpass"); },
+  miss()  { tone(330, 150, .38, .22, "sine"); },
+  goal()  { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, f, .17, .18, "triangle"), i * 85)); },
+  win()   { [523, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => tone(f, f, .22, .17, "triangle"), i * 105)); },
+};
+
+/* ============================================================ geometry */
+const W = 640, H = 420;
+const G = { l: 170, r: 470, t: 70, b: 210 };   // goal mouth, shooter-view coords
+const B0 = { x: 320, y: 345 };                  // ball on the spot
+const GO = 36, GR = 30;                         // glove offset / radius (= server)
+const SC = 1.6, SL = 80, GB = 380;              // keeper-view scale / frame
+const VP = 228, KZ = 1.6, SN = GB - VP, CX = 320, MM = 65.6;
+
+const cv = $("cv");
+const ctx = cv.getContext("2d");
+
+const yz = z => VP + SN / (1 + KZ * z);
+const sz = z => 1 / (1 + KZ * z);
+const toScreenK = (wx, wy) => ({ x: SL + (G.r - wx) * SC, y: GB - (G.b - wy) * SC });
+
+/* ============================================================ state */
+const KEY = "ps2-token";
+const S = {
+  token: null, seat: -1, st: null,
+  aim: null, lockedShot: null,
+  glove: { x: 320, y: 170 }, gloveDrawn: { x: 320, y: 170 },
+  cdEnd: 0, lastTick: -1, whistled: false,
+  revealEnd: 0, revealTotal: 1, revealRound: -1,
+  polling: null, fetching: false, joining: false, locking: false,
+  dragging: false,
+};
+
+const isKeeper = () => S.st && S.st.you >= 0 && S.st.you === S.st.keeper;
+const iShoot = () => S.st && S.st.you >= 0 && S.st.you === S.st.shooter;
+
+function cdLeft() {
+  if (!S.st || S.st.phase !== "countdown") return 0;
+  return Math.max(0, (S.cdEnd - performance.now()) / 1000);
+}
+function revealP() {
+  if (!S.st || S.st.phase !== "reveal" || !S.revealEnd) return 0;
+  return clamp(1 - (S.revealEnd - performance.now()) / S.revealTotal, 0, 1);
+}
+function resultText() {
+  const st = S.st;
+  if (!st || st.phase !== "reveal" || !st.last) return "";
+  return st.last.result === "goal" ? "GOAL!" : st.last.result === "saved" ? "SAVED!" : "MISSED!";
+}
+
+/* ============================================================ state from server */
+function applyState(st) {
+  if (!st) return;
+  const prev = S.st;
+  S.st = st;
+  S.seat = st.you;
+
+  if (prev && prev.round !== st.round) {
+    S.aim = null;
+    S.lockedShot = null;
+    S.glove = { x: 320, y: 170 };
+    S.gloveDrawn = { x: 320, y: 170 };
   }
-  function hit(f0, f1, d, v, nt, nf, nd, nv) {
-    if (muted) return;
-    const a = audio(); if (!a) return;
-    const t = a.currentTime, o = a.createOscillator(), g = a.createGain();
-    o.frequency.setValueAtTime(f0, t);
-    o.frequency.exponentialRampToValueAtTime(f1, t + d * .8);
-    g.gain.setValueAtTime(v, t);
-    g.gain.exponentialRampToValueAtTime(.001, t + d);
-    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + .02);
-    const n = noise(a, nd), f = a.createBiquadFilter(), ng = a.createGain();
-    f.type = nt; f.frequency.value = nf;
-    ng.gain.setValueAtTime(nv, t);
-    ng.gain.exponentialRampToValueAtTime(.001, t + nd);
-    n.connect(f); f.connect(ng); ng.connect(a.destination); n.start(t);
+
+  if (st.your_glove) {
+    S.glove = { x: st.your_glove[0], y: st.your_glove[1] };
+    if (!prev || prev.your_glove === null) S.gloveDrawn = { x: S.glove.x, y: S.glove.y };
   }
-  function kickSnd() { hit(220, 70, .16, .7, "bandpass", 900, .08, .5); }
-  function thumpSnd() { hit(150, 45, .3, .95, "lowpass", 700, .14, .7); }
-  function whistle() {
-    if (muted) return;
-    const a = audio(); if (!a) return;
-    const t = a.currentTime, g = a.createGain(), l = a.createOscillator(), lg = a.createGain();
-    l.frequency.value = 32; lg.gain.value = 200; l.connect(lg);
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(.3, t + .02);
-    g.gain.setValueAtTime(.3, t + .5);
-    g.gain.exponentialRampToValueAtTime(.001, t + .78);
-    g.connect(a.destination);
-    [2800, 2865].forEach(f => {
-      const o = a.createOscillator(); o.frequency.value = f;
-      lg.connect(o.frequency); o.connect(g); o.start(t); o.stop(t + .8);
-    });
-    l.start(t); l.stop(t + .8);
+  if (st.your_shot) S.lockedShot = { x: st.your_shot[0], y: st.your_shot[1] };
+
+  if (st.phase === "countdown") {
+    if (!prev || prev.phase !== "countdown") {
+      S.cdEnd = performance.now() + (st.countdown_ms || 3000);
+      S.lastTick = -1;
+      S.whistled = false;
+    }
+  } else {
+    S.lastTick = -1;
+    S.whistled = false;
   }
 
-  /* ---------- view state ---------- */
-  const S = {phase: "ready", kx: 320, ky: 170, to: null, t: 0, res: "", arm: 0, aim: null};
-  function shooterIdx() { return state ? state.shooter : 0; }
-  function keeperIdx() { return state ? state.keeper : 1; }
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const toWorld = (v, p) => v === "K"
-    ? {x: G.r - (p.x - SL) / SC, y: G.b - (GB - p.y) / SC} : p;
-  const toScreen = (v, w) => v === "K"
-    ? {x: SL + (G.r - w.x) * SC, y: GB - (G.b - w.y) * SC} : w;
-  const cpt = e => {
-    const r = cv.getBoundingClientRect();
-    return {x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height};
-  };
-
-  /* ---------- drawing (from Penalty Shootout.html) ---------- */
-  function ballS() {
-    if (S.phase === "fly" && S.to) {
-      const t = S.t;
-      return {x: B0.x + (S.to.x - B0.x) * t, y: B0.y + (S.to.y - B0.y) * t - Math.sin(Math.PI * t) * 34, r: 13 - 6 * t, gy: B0.y + (S.to.y - B0.y) * t};
-    }
-    if ((S.phase === "result" || S.phase === "done") && S.to) {
-      return {x: S.to.x, y: S.to.y, r: 7, gy: S.to.y + 3};
-    }
-    return {x: B0.x, y: B0.y, r: 13, gy: B0.y + 9};
-  }
-
-  function drawShooter() {
-    ctx.fillStyle = "#9fd0f0"; ctx.fillRect(0, 0, W, 60);
-    ctx.fillStyle = "#6f7d8c"; ctx.fillRect(0, 38, W, 26);
-    for (let i = 0; i < 40; i++) {
-      ctx.fillStyle = i % 2 ? "#8795a4" : "#566472";
-      ctx.fillRect(i * 16 + 2, 44, 8, 8);
-    }
-    const sh = (H - 62) / 8;
-    for (let i = 0; i < 8; i++) {
-      ctx.fillStyle = i % 2 ? "#2f8f3a" : "#37a044";
-      ctx.fillRect(0, 62 + i * sh, W, sh + 1);
-    }
-    ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(0, G.b); ctx.lineTo(W, G.b); ctx.stroke();
-    ctx.strokeRect(100, G.b, 440, 190);
-    ctx.strokeRect(205, G.b, 230, 70);
-    ctx.beginPath(); ctx.arc(B0.x, B0.y + 9, 3, 0, 7);
-    ctx.fillStyle = "#fff"; ctx.fill();
-
-    ctx.fillStyle = "rgba(20,30,20,.35)";
-    ctx.fillRect(G.l, G.t, G.r - G.l, G.b - G.t);
-    ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = G.l; x <= G.r; x += 15) { ctx.moveTo(x, G.t); ctx.lineTo(x, G.b); }
-    for (let y = G.t; y <= G.b; y += 14) { ctx.moveTo(G.l, y); ctx.lineTo(G.r, y); }
-    ctx.stroke();
-
-    const k = S.kx, fy = G.b + 2, a = S.arm, kc = COL[keeperIdx()];
-    ctx.fillStyle = "rgba(0,0,0,.25)";
-    ctx.beginPath(); ctx.ellipse(k, fy + 3, 22, 5, 0, 0, 7); ctx.fill();
-    ctx.strokeStyle = "#222"; ctx.lineWidth = 7; ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(k - 7, fy - 28); ctx.lineTo(k - 9, fy);
-    ctx.moveTo(k + 7, fy - 28); ctx.lineTo(k + 9, fy);
-    ctx.stroke();
-    ctx.fillStyle = kc; ctx.fillRect(k - 14, fy - 72, 28, 46);
-    ctx.strokeStyle = kc; ctx.lineWidth = 7; ctx.beginPath();
-    for (const s of [-1, 1]) {
-      ctx.moveTo(k + s * 14, fy - 66);
-      ctx.lineTo(k + s * GO, S.ky);
-    }
-    ctx.stroke();
-    ctx.fillStyle = "#ffd23f";
-    for (const s of [-1, 1]) {
-      ctx.beginPath(); ctx.arc(k + s * GO, S.ky, 22, 0, 7); ctx.fill();
-    }
-    ctx.fillStyle = "#f2c9a0";
-    ctx.beginPath(); ctx.arc(k, fy - 82, 10, 0, 7); ctx.fill();
-
-    const b = ballS();
-    ctx.fillStyle = "rgba(0,0,0,.28)";
-    ctx.beginPath(); ctx.ellipse(b.x, b.gy, b.r * .9, b.r * .35, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = "#fff"; ctx.strokeStyle = "#222"; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#222";
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r * .38, 0, 7); ctx.fill();
-
-    ctx.strokeStyle = "#fff"; ctx.lineWidth = 6; ctx.lineCap = "square";
-    ctx.beginPath();
-    ctx.moveTo(G.l, G.b); ctx.lineTo(G.l, G.t);
-    ctx.lineTo(G.r, G.t); ctx.lineTo(G.r, G.b);
-    ctx.stroke();
-
-    if (S.phase === "ready" && S.aim && me === shooterIdx()) {
-      const {x, y} = S.aim;
-      ctx.strokeStyle = COL[shooterIdx()]; ctx.lineWidth = 3; ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.arc(x, y, 13, 0, 7);
-      ctx.moveTo(x - 20, y); ctx.lineTo(x - 7, y);
-      ctx.moveTo(x + 7, y); ctx.lineTo(x + 20, y);
-      ctx.moveTo(x, y - 20); ctx.lineTo(x, y - 7);
-      ctx.moveTo(x, y + 7); ctx.lineTo(x, y + 20);
-      ctx.stroke();
-    }
-    if (S.phase === "result" || S.phase === "done") {
-      const t = S.res === "goal" ? "GOAL!" : S.res === "saved" ? "SAVED!" : S.res === "miss" ? "MISSED" : "";
-      if (t) {
-        ctx.font = "bold 56px Georgia,serif"; ctx.textAlign = "center";
-        ctx.lineWidth = 6; ctx.strokeStyle = "#222";
-        ctx.fillStyle = S.res === "goal" ? "#ffe14d" : "#fff";
-        ctx.strokeText(t, W / 2, 290); ctx.fillText(t, W / 2, 290);
-      }
+  if (st.phase === "reveal" && st.last) {
+    if (S.revealRound !== st.last.round) {
+      S.revealRound = st.last.round;
+      S.revealTotal = Math.max(900, st.reveal_ms || 2800);
+      S.revealEnd = performance.now() + S.revealTotal;
+      const r = st.last.result;
+      sfx.kick();
+      setTimeout(() => {
+        if (r === "goal") sfx.goal();
+        else if (r === "saved") sfx.save();
+        else sfx.miss();
+      }, 520);
     }
   }
+  if (st.phase === "pick") S.revealRound = -1;
 
-  function glove(x, y, d) {
-    const r = GR * SC;
-    ctx.save(); ctx.translate(x, y); ctx.lineJoin = "round";
-    ctx.strokeStyle = "#3b2f00"; ctx.lineWidth = 3;
-    ctx.fillStyle = COL[keeperIdx()];
-    ctx.fillRect(-r * .62, r * .55, r * 1.24, r * .62);
-    ctx.strokeRect(-r * .62, r * .55, r * 1.24, r * .62);
-    ctx.fillStyle = "#ffd23f";
-    for (let i = 0; i < 4; i++) {
-      ctx.beginPath();
-      ctx.ellipse((i - 1.5) * r * .4, -r * .78 - (i === 1 || i === 2 ? r * .1 : 0), r * .2, r * .42, 0, 0, 7);
-      ctx.fill(); ctx.stroke();
+  renderUI();
+}
+
+/* ============================================================ polling */
+function startPolling() {
+  stopPolling();
+  S.polling = setInterval(poll, 500);
+  poll();
+}
+function stopPolling() {
+  if (S.polling) clearInterval(S.polling);
+  S.polling = null;
+}
+async function poll() {
+  if (!S.token || S.fetching) return;
+  S.fetching = true;
+  try {
+    const d = await api("/penalty/state?token=" + encodeURIComponent(S.token));
+    applyState(d.state);
+  } catch (e) {
+    if (e.status === 404 || e.status === 403) {
+      // room gone: start over
+      hardLeave(false);
     }
-    ctx.beginPath(); ctx.ellipse(d * r * .85, r * .05, r * .3, r * .5, d * .7, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(0, 0, r * .82, r * .85, 0, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = "rgba(59,47,0,.35)"; ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let i = -1; i <= 1; i++) { ctx.moveTo(i * r * .4, -r * .5); ctx.lineTo(i * r * .4, r * .1); }
-    ctx.stroke(); ctx.restore();
+  } finally {
+    S.fetching = false;
+  }
+}
+
+/* ============================================================ join / leave */
+async function joinAs(role) {
+  if (S.joining) return;
+  S.joining = true;
+  unlockAudio();
+  sfx.tap();
+  setPicksDisabled(true);
+  try {
+    const d = await api("/penalty/join", { role: role });
+    S.token = d.token;
+    localStorage.setItem(KEY, d.token);
+    applyState(d.state);
+    showMatch();
+    startPolling();
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    S.joining = false;
+    setPicksDisabled(false);
+  }
+}
+
+function unlockAudio() {
+  const a = audio();
+  if (a && a.state === "suspended") a.resume();
+  // a silent blip unlocks playback on iOS
+  if (!muted) tone(440, 440, .03, .0001, "sine");
+}
+
+function setPicksDisabled(v) {
+  $("join-shooter").disabled = v;
+  $("join-keeper").disabled = v;
+}
+
+function showEntry() {
+  stopPolling();
+  S.token = null; S.st = null; S.seat = -1;
+  localStorage.removeItem(KEY);
+  $("match").hidden = true;
+  $("entry").hidden = false;
+}
+function showMatch() {
+  $("entry").hidden = true;
+  $("match").hidden = false;
+}
+
+async function leave(ask = true) {
+  if (ask && !confirm("Leave this match?")) return;
+  hardLeave(true);
+}
+function hardLeave(tellServer) {
+  const token = S.token;
+  stopPolling();
+  if (tellServer && token) {
+    api("/penalty/leave", { token: token }).catch(() => {});
+  }
+  showEntry();
+}
+
+/* ============================================================ ui */
+function renderUI() {
+  const st = S.st;
+  if (!st) return;
+
+  const mine = st.you >= 0 ? st.score[st.you] : 0;
+  const theirs = st.you >= 0 ? st.score[1 - st.you] : 0;
+  $("sc-you").textContent = mine;
+  $("sc-them").textContent = theirs;
+  $("kickline").textContent = "Kick " + Math.min(st.round + 1, st.total) + " of " + st.total;
+
+  const stage = $("stage");
+  stage.classList.toggle("shoot", st.you === st.shooter);
+  stage.classList.toggle("keep", st.you === st.keeper);
+
+  if (st.phase === "done") {
+    $("roleline").textContent = "Full time";
+  } else {
+    $("roleline").textContent = st.you === st.shooter ? "You're shooting" : "You're keeping";
   }
 
-  function drawKeeper() {
-    const VP = 228, K = 1.6, SN = GB - VP, cx = 320, M = 65.6;
-    const yz = z => VP + SN / (1 + K * z);
-    const sc = z => 1 / (1 + K * z);
-    let g = ctx.createLinearGradient(0, 0, 0, VP);
-    g.addColorStop(0, "#6fb0e6"); g.addColorStop(1, "#d3e8f6");
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, VP);
-    ctx.fillStyle = "#5d6b7a"; ctx.fillRect(0, VP - 72, W, 72);
-    for (let r = 0; r < 4; r++) for (let i = 0; i < 64; i++) {
-      ctx.fillStyle = (i * 7 + r * 3) % 5 ? "#8d9aa8" : (i % 2 ? "#d6402f" : "#2a6fd1");
-      ctx.beginPath(); ctx.arc(i * 10 + 5 + (r % 2) * 5, VP - 62 + r * 14, 3.6, 0, 7); ctx.fill();
+  const missing = st.players.indexOf(null);
+  const waiting = missing >= 0 && st.phase !== "done";
+  $("wait").hidden = !waiting;
+  if (waiting) {
+    $("wait-title").textContent = "Waiting for the " + (missing === 0 ? "shooter" : "keeper") + "…";
+  }
+
+  const done = st.phase === "done";
+  $("over").hidden = !done;
+  if (done) {
+    const a = st.score[0], b = st.score[1];
+    let txt;
+    if (st.winner === null) txt = "It's a draw " + a + "–" + b;
+    else if (st.winner === st.you) txt = "You win " + a + "–" + b + " 🏆";
+    else txt = "You lose " + a + "–" + b;
+    $("over-title").textContent = txt;
+    if (!S.finishedSound) {
+      S.finishedSound = true;
+      if (st.winner === st.you) sfx.win();
     }
-    ctx.fillStyle = "#2f3b48"; ctx.fillRect(0, VP - 8, W, 8);
-    const zs = [0, .12, .28, .5, .8, 1.2, 1.8, 2.8, 4.5, 8, 20, 1e6];
-    for (let i = 0; i < zs.length - 1; i++) {
-      ctx.fillStyle = i % 2 ? "#2f8f3a" : "#37a044";
-      const y0 = yz(zs[i + 1]), y1 = yz(zs[i]);
-      ctx.fillRect(0, y0, W, y1 - y0 + 1);
-    }
-    ctx.fillStyle = "#2a7a33"; ctx.fillRect(0, GB, W, H - GB);
-    ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(0, GB); ctx.lineTo(W, GB); ctx.stroke();
-    const box = (hw, z) => {
-      const y = yz(z), x = hw * M * sc(z);
-      ctx.beginPath();
-      ctx.moveTo(cx - hw * M, GB); ctx.lineTo(cx - x, y);
-      ctx.lineTo(cx + x, y); ctx.lineTo(cx + hw * M, GB); ctx.stroke();
-    };
-    box(20.15, 1.5); box(9.16, .5);
-    ctx.fillStyle = "#fff";
-    ctx.beginPath(); ctx.ellipse(cx, yz(.88), 5, 2, 0, 0, 7); ctx.fill();
-
-    const fs = sc(1) * M * 1.4, fy = yz(1);
-    const kick = S.phase === "fly" && S.t < .3;
-    ctx.lineCap = "round"; ctx.lineJoin = "round";
-    ctx.strokeStyle = "#f2c9a0"; ctx.lineWidth = fs * .17;
-    ctx.beginPath();
-    ctx.moveTo(cx - fs * .14, fy - fs * .85); ctx.lineTo(cx - fs * .17, fy - fs * .08);
-    ctx.moveTo(cx + fs * .14, fy - fs * .85);
-    kick ? ctx.lineTo(cx + fs * .5, fy - fs * .4) : ctx.lineTo(cx + fs * .17, fy - fs * .08);
-    ctx.stroke();
-    ctx.strokeStyle = "#111"; ctx.lineWidth = fs * .2;
-    ctx.beginPath();
-    ctx.moveTo(cx - fs * .17, fy - fs * .05); ctx.lineTo(cx - fs * .19, fy);
-    if (!kick) { ctx.moveTo(cx + fs * .17, fy - fs * .05); ctx.lineTo(cx + fs * .19, fy); }
-    else { ctx.moveTo(cx + fs * .5, fy - fs * .4); ctx.lineTo(cx + fs * .55, fy - fs * .36); }
-    ctx.stroke();
-    ctx.fillStyle = "#f4f4f4"; ctx.fillRect(cx - fs * .27, fy - fs * 1.05, fs * .54, fs * .3);
-    ctx.fillStyle = COL[shooterIdx()]; ctx.fillRect(cx - fs * .27, fy - fs * 1.6, fs * .54, fs * .58);
-    ctx.strokeStyle = COL[shooterIdx()]; ctx.lineWidth = fs * .15;
-    ctx.beginPath();
-    ctx.moveTo(cx - fs * .3, fy - fs * 1.5); ctx.lineTo(cx - fs * .45, fy - fs * 1.0);
-    ctx.moveTo(cx + fs * .3, fy - fs * 1.5); ctx.lineTo(cx + fs * .45, fy - fs * 1.0);
-    ctx.stroke();
-    ctx.fillStyle = "#f2c9a0";
-    ctx.beginPath(); ctx.arc(cx, fy - fs * 1.78, fs * .17, 0, 7); ctx.fill();
-    ctx.fillStyle = "#3a2a1a";
-    ctx.beginPath(); ctx.arc(cx, fy - fs * 1.83, fs * .17, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = "#fff"; [-1, 1].forEach(s => {
-      ctx.beginPath(); ctx.arc(cx + s * fs * .07, fy - fs * 1.77, fs * .035, 0, 7); ctx.fill();
-    });
-    ctx.fillStyle = "#111"; [-1, 1].forEach(s => {
-      ctx.beginPath(); ctx.arc(cx + s * fs * .07, fy - fs * 1.77, fs * .016, 0, 7); ctx.fill();
-    });
-
-    let bx = cx, by = yz(.88), br = Math.max(7, 24 * sc(.88)), gx = cx, gy = by + br * .9;
-    if (S.to && (S.phase === "fly" || S.phase === "result" || S.phase === "done")) {
-      const T = toScreen("K", S.to), t = Math.min(1, S.t), s = sc(.88 * (1 - t));
-      const Hh = (GB - T.y) * t + Math.sin(Math.PI * t) * 30;
-      bx = cx + (T.x - cx) * t * s; by = VP + (SN - Hh) * s;
-      br = Math.max(7, 24 * s); gx = bx; gy = VP + SN * s;
-    }
-    ctx.fillStyle = "rgba(0,0,0,.28)";
-    ctx.beginPath(); ctx.ellipse(gx, gy, br * .9, br * .3, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = "#fff"; ctx.strokeStyle = "#222"; ctx.lineWidth = Math.max(1.5, br / 9);
-    ctx.beginPath(); ctx.arc(bx, by, br, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#222";
-    ctx.beginPath(); ctx.arc(bx, by, br * .38, 0, 7); ctx.fill();
-    for (let i = 0; i < 5; i++) {
-      const an = i * 1.2566 - 1.57;
-      ctx.beginPath(); ctx.arc(bx + Math.cos(an) * br * .78, by + Math.sin(an) * br * .78, br * .14, 0, 7); ctx.fill();
-    }
-
-    ctx.strokeStyle = "#fff"; ctx.lineWidth = 8; ctx.lineCap = "square";
-    ctx.beginPath();
-    ctx.moveTo(SL, GB + 10); ctx.lineTo(SL, GB - 224);
-    ctx.lineTo(SL + 480, GB - 224); ctx.lineTo(SL + 480, GB + 10);
-    ctx.stroke();
-
-    const gyS = GB - (G.b - S.ky) * SC;
-    glove(SL + (G.r - (S.kx + GO)) * SC, gyS, 1);
-    glove(SL + (G.r - (S.kx - GO)) * SC, gyS, -1);
-
-    if (S.phase === "result" || S.phase === "done") {
-      const t = S.res === "goal" ? "GOAL!" : S.res === "saved" ? "SAVED!" : S.res === "miss" ? "MISSED" : "";
-      if (t) {
-        ctx.font = "bold 56px Georgia,serif"; ctx.textAlign = "center";
-        ctx.lineWidth = 6; ctx.strokeStyle = "#222";
-        ctx.fillStyle = S.res === "goal" ? "#ffe14d" : "#fff";
-        ctx.strokeText(t, W / 2, 95); ctx.fillText(t, W / 2, 95);
-      }
-    }
+  } else {
+    S.finishedSound = false;
   }
 
-  function frame(ts) {
-    const dt = Math.min(.05, (ts - lastTs) / 1000 || 0);
-    lastTs = ts;
-    if (state && state.phase === "reveal" && state.last) {
-      const key = state.last.round + "-" + state.last.shot[0] + "-" + state.last.shot[1] + "-" + state.last.glove[0];
-      if (key !== revealKey) {
-        revealKey = key;
-        revealT = 0;
-        playReveal(state.last);
-      }
-      revealT = Math.min(1, revealT + dt / 0.8);
-      S.phase = revealT < 1 ? "fly" : "result";
-      S.t = revealT;
-      S.to = state.last.shot;
-      S.kx = state.last.glove[0];
-      S.ky = state.last.glove[1];
-      S.res = state.last.result;
-      S.arm = 1;
-    } else if (state && state.phase === "done" && state.last) {
-      S.phase = "done"; S.t = 1; S.to = state.last.shot;
-      S.kx = state.last.glove[0]; S.ky = state.last.glove[1];
-      S.res = state.last.result; S.arm = 1;
-    } else if (state && state.phase === "countdown") {
-      S.phase = "wait"; S.to = null; S.res = ""; S.t = 0; S.arm = 0;
-      if (me === shooterIdx()) { S.kx = 320; S.ky = 170; }
-      if (me !== shooterIdx()) S.aim = null;
-    } else {
-      S.phase = "ready"; S.to = null; S.res = ""; S.t = 0; S.arm = 0;
-      if (me === shooterIdx()) {
-        if (!S.aim && state && state.your_shot) S.aim = {x: state.your_shot[0], y: state.your_shot[1]};
-      } else {
-        S.aim = null;
-      }
-    }
-    const shooterView = !state || me === shooterIdx();
-    if (shooterView) drawShooter(); else drawKeeper();
-    requestAnimationFrame(frame);
+  const showLock = st.phase === "pick" && st.both && st.you === st.keeper && !st.locked[st.you];
+  $("lock").hidden = !showLock;
+
+  $("status").textContent = statusText();
+  $("mute").textContent = muted ? "🔇" : "🔊";
+}
+
+function statusText() {
+  const st = S.st;
+  if (!st || st.phase === "done") return "";
+  if (!st.both) return "Share this page with the other player.";
+  if (st.phase === "pick") {
+    if (st.locked[st.you]) return "Locked in. Waiting for the other player…";
+    return st.you === st.shooter ? "Tap inside the goal to shoot." : "Drag the gloves, then lock them in.";
+  }
+  if (st.phase === "countdown") return "Get ready…";
+  if (st.phase === "reveal" && st.last) {
+    const r = st.last.result;
+    if (r === "goal") return st.last.shooter === st.you ? "You scored." : "They scored.";
+    if (r === "saved") return st.last.keeper === st.you ? "You saved it." : "Saved.";
+    return "Off target.";
+  }
+  return "";
+}
+
+let toastTimer = null;
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 2800);
+}
+
+/* ============================================================ input */
+function canvasPoint(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+}
+function setGloveFromPoint(p) {
+  const wx = G.r - (p.x - SL) / SC;
+  const wy = G.b - (GB - p.y) / SC;
+  S.glove.x = clamp(wx, G.l + GO, G.r - GO);
+  S.glove.y = clamp(wy, G.t + 10, G.b - 14);
+}
+
+cv.addEventListener("pointerdown", e => {
+  const st = S.st;
+  if (!st || st.you < 0) return;
+  const p = canvasPoint(e);
+
+  if (st.you === st.keeper) {
+    e.preventDefault();
+    S.dragging = true;
+    try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+    setGloveFromPoint(p);
+    return;
   }
 
-  function playReveal(last) {
-    whistle();
-    kickSnd();
-    if (last.result === "saved") setTimeout(thumpSnd, 300);
-  }
-
-  /* ---------- countdown ---------- */
-  function setCount(text) {
-    if (text === lastCount) return;
-    lastCount = text;
-    countdownNum.textContent = text;
-    countdownNum.classList.remove("tick");
-    void countdownNum.offsetWidth;
-    countdownNum.classList.add("tick");
-    if (text === "SHOOT!") beep(880, .18, .3);
-    else beep(660, .12, .25);
-  }
-  function startCountdown(ms) {
-    countdownEnd = performance.now() + Math.max(0, ms);
-    countdownEl.hidden = false;
-    lastCount = "";
-    if (countdownTimer) clearInterval(countdownTimer);
-    const tick = () => {
-      const left = countdownEnd - performance.now();
-      if (left <= 0) { setCount("SHOOT!"); return; }
-      setCount(String(Math.ceil(left / 1000)));
-    };
-    tick();
-    countdownTimer = setInterval(tick, 100);
-  }
-  function stopCountdown() {
-    if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
-    countdownEl.hidden = true;
-    lastCount = "";
-  }
-
-  /* ---------- network ---------- */
-  function toast(text) {
-    toastEl.textContent = text;
-    toastEl.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toastEl.hidden = true; }, 3600);
-  }
-  function playerName(i) {
-    if (i === me) return "You";
-    const p = state && state.players && state.players[i];
-    return p && p.name ? p.name : ("Player " + (i + 1));
-  }
-  function saveSession() {
-    try { localStorage.setItem(SESSION, JSON.stringify({token, me})); } catch (e) {}
-  }
-  function loadSession() {
-    try { const raw = localStorage.getItem(SESSION); return raw ? JSON.parse(raw) : null; }
-    catch (e) { return null; }
-  }
-  function clearSession() {
-    try { localStorage.removeItem(SESSION); } catch (e) {}
-  }
-  async function api(path, body) {
-    const opt = body === undefined ? {} : {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify(body)
-    };
-    const res = await fetch(API + path, Object.assign({cache: "no-store"}, opt));
-    let data = {};
-    try { data = await res.json(); } catch (e) {}
-    if (!res.ok) {
-      const err = new Error(data.error || ("Request failed (" + res.status + ")"));
-      err.status = res.status;
-      throw err;
-    }
-    return data;
-  }
-
-  async function autoJoin() {
-    if (joining) return;
-    joining = true;
-    clearTimeout(pollTimer);
-    clearTimeout(retryTimer);
-    const saved = loadSession();
-    waiting.hidden = false;
-    game.hidden = true;
-    $("leave").hidden = true;
-    $("wait-title").textContent = "You're in.";
-    $("wait-text").textContent = saved ? "Reconnecting…" : "Joining…";
-    $("wait-msg").textContent = "";
-    try {
-      const d = await api("/penalty/join", {
-        token: saved ? saved.token : "",
-        name: (localStorage.getItem("ludo-name") || "")
-      });
-      room = d.room; token = d.token; me = d.player;
-      saveSession();
-      if (d.state) onState(d.state);
-      startPolling();
-    } catch (e) {
-      waiting.hidden = false;
-      game.hidden = true;
-      $("leave").hidden = true;
-      $("wait-title").textContent = "Waiting…";
-      $("wait-text").textContent = e.message;
-      $("wait-msg").textContent = "Trying again automatically…";
-      retryTimer = setTimeout(autoJoin, 5000);
-    } finally {
-      joining = false;
-    }
-  }
-
-  function startPolling() {
-    clearTimeout(pollTimer);
-    const tick = async () => {
-      if (!room) return;
-      try {
-        const d = await api("/penalty/state?token=" + encodeURIComponent(token));
-        if (d.state) onState(d.state);
-      } catch (e) {
-        if (e.status === 404) {
-          clearTimeout(pollTimer);
-          room = ""; token = ""; me = -1; clearSession();
-          autoJoin();
-          return;
-        }
-      }
-      pollTimer = setTimeout(tick, 600);
-    };
-    tick();
-  }
-
-  function onState(st) {
-    state = st;
-    if (st.you >= 0) me = st.you;
-    if (!st.both) {
-      waiting.hidden = false;
-      game.hidden = true;
-      $("leave").hidden = true;
-      $("wait-title").textContent = me >= 0 ? ("You're Player " + (me + 1) + ".") : "You're in.";
-      $("wait-text").textContent = "Waiting for the other player…";
-      $("wait-msg").textContent = "";
-      stopCountdown();
-      if (me >= 0) {
-        waitRole.hidden = false;
-        waitRole.className = "role-pill " + (me === 0 ? "shoot" : "keep");
-        waitRole.textContent = me === 0 ? "You shoot first · then keep" : "You keep first · then shoot";
-      } else {
-        waitRole.hidden = true;
-      }
-      lastPhase = st.phase;
+  if (st.you === st.shooter && st.phase === "pick" && st.both && !st.locked[st.you]) {
+    e.preventDefault();
+    S.aim = p;
+    if (p.x < G.l + 5 || p.x > G.r - 5 || p.y < G.t + 5 || p.y > G.b - 5) {
+      toast("Aim inside the goal.");
       return;
     }
-    waiting.hidden = true;
-    game.hidden = false;
-    $("leave").hidden = false;
-    waitRole.hidden = true;
+    lockIn(p);
+  }
+});
 
-    if (st.phase === "pick" && st.round !== lastRound) {
-      lastRound = st.round;
-      S.aim = null;
-      S.kx = 320;
-      S.ky = 170;
-      S.to = null;
-      S.res = "";
-      S.t = 0;
-      S.arm = 0;
+cv.addEventListener("pointermove", e => {
+  const st = S.st;
+  if (!st || st.you < 0) return;
+  const p = canvasPoint(e);
+  if (st.you === st.shooter && st.phase === "pick") {
+    S.aim = p;
+  } else if (st.you === st.keeper && S.dragging) {
+    setGloveFromPoint(p);
+  }
+});
+
+["pointerup", "pointercancel"].forEach(ev => {
+  cv.addEventListener(ev, () => { S.dragging = false; });
+});
+
+async function lockIn(pos) {
+  if (S.locking) return;
+  const st = S.st;
+  if (!st || st.phase !== "pick" || !st.both || st.locked[st.you]) return;
+  S.locking = true;
+  try {
+    const d = await api("/penalty/lock", {
+      token: S.token,
+      x: Math.round(pos.x * 10) / 10,
+      y: Math.round(pos.y * 10) / 10,
+    });
+    applyState(d.state);
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    S.locking = false;
+  }
+}
+
+/* ============================================================ drawing */
+function bigText(text, color, size, y) {
+  ctx.save();
+  ctx.font = "900 " + size + "px ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineWidth = Math.max(4, size * .1);
+  ctx.strokeStyle = "rgba(6,10,8,.8)";
+  ctx.fillStyle = color;
+  ctx.strokeText(text, W / 2, y);
+  ctx.fillText(text, W / 2, y);
+  ctx.restore();
+}
+
+function drawBall(x, y, r, gy) {
+  ctx.fillStyle = "rgba(0,0,0,.26)";
+  ctx.beginPath(); ctx.ellipse(x, gy, r * .9, r * .33, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.strokeStyle = "#1c2a20";
+  ctx.lineWidth = Math.max(1.2, r / 9);
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#1c2a20";
+  ctx.beginPath(); ctx.arc(x, y, r * .38, 0, 7); ctx.fill();
+  for (let i = 0; i < 5; i++) {
+    const an = i * 1.2566 - 1.57;
+    ctx.beginPath();
+    ctx.arc(x + Math.cos(an) * r * .78, y + Math.sin(an) * r * .78, r * .15, 0, 7);
+    ctx.fill();
+  }
+}
+
+function goalNet() {
+  ctx.fillStyle = "rgba(16,26,18,.42)";
+  ctx.fillRect(G.l, G.t, G.r - G.l, G.b - G.t);
+  ctx.strokeStyle = "rgba(255,255,255,.22)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = G.l; x <= G.r; x += 15) { ctx.moveTo(x, G.t); ctx.lineTo(x, G.b); }
+  for (let y = G.t; y <= G.b; y += 14) { ctx.moveTo(G.l, y); ctx.lineTo(G.r, y); }
+  ctx.stroke();
+}
+
+function goalPosts() {
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 6;
+  ctx.lineCap = "square";
+  ctx.beginPath();
+  ctx.moveTo(G.l, G.b); ctx.lineTo(G.l, G.t); ctx.lineTo(G.r, G.t); ctx.lineTo(G.r, G.b);
+  ctx.stroke();
+}
+
+function drawShooter() {
+  const st = S.st;
+
+  // sky + stand
+  let sky = ctx.createLinearGradient(0, 0, 0, 70);
+  sky.addColorStop(0, "#8ec9ea");
+  sky.addColorStop(1, "#dceef9");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, 70);
+  ctx.fillStyle = "#4e5b68";
+  ctx.fillRect(0, 42, W, 30);
+  for (let i = 0; i < 40; i++) {
+    ctx.fillStyle = i % 2 ? "#8391a0" : "#5c6a78";
+    ctx.fillRect(i * 16 + 2, 48, 8, 9);
+  }
+  ctx.fillStyle = "#39434e";
+  ctx.fillRect(0, 46, W, 3);
+
+  // grass
+  const top = 70, rows = 9, rh = (H - top) / rows;
+  for (let i = 0; i < rows; i++) {
+    ctx.fillStyle = i % 2 ? "#2f8f3a" : "#37a044";
+    ctx.fillRect(0, top + i * rh, W, rh + 1);
+  }
+
+  // markings
+  ctx.strokeStyle = "rgba(255,255,255,.7)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, G.b); ctx.lineTo(W, G.b);
+  ctx.stroke();
+  ctx.strokeRect(100, G.b, 440, 190);
+  ctx.strokeRect(205, G.b, 230, 70);
+  ctx.fillStyle = "#fff";
+  ctx.beginPath(); ctx.arc(B0.x, B0.y + 10, 3, 0, 7); ctx.fill();
+
+  goalNet();
+
+  // keeper (position stays hidden until the reveal)
+  let kx = 320, ky = 170;
+  if ((st.phase === "reveal" || st.phase === "done") && st.last && st.last.glove) {
+    kx = st.last.glove[0];
+    ky = st.last.glove[1];
+  }
+  const fy = G.b + 2, kc = "#2a6fd1";
+  ctx.fillStyle = "rgba(0,0,0,.25)";
+  ctx.beginPath(); ctx.ellipse(kx, fy + 3, 22, 5, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = "#20242a"; ctx.lineWidth = 7; ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(kx - 7, fy - 28); ctx.lineTo(kx - 9, fy);
+  ctx.moveTo(kx + 7, fy - 28); ctx.lineTo(kx + 9, fy);
+  ctx.stroke();
+  ctx.fillStyle = kc;
+  ctx.fillRect(kx - 14, fy - 72, 28, 46);
+  ctx.strokeStyle = kc;
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  for (const s of [-1, 1]) {
+    ctx.moveTo(kx + s * 14, fy - 66);
+    ctx.lineTo(kx + s * GO, ky);
+  }
+  ctx.stroke();
+  ctx.fillStyle = "#ffd23f";
+  for (const s of [-1, 1]) {
+    ctx.beginPath(); ctx.arc(kx + s * GO, ky, 22, 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = "#f2c9a0";
+  ctx.beginPath(); ctx.arc(kx, fy - 82, 10, 0, 7); ctx.fill();
+
+  // ball
+  const b = shotBall();
+  drawBall(b.x, b.y, b.r, b.gy);
+
+  goalPosts();
+
+  // my aim crosshair
+  if (iShoot() && st.phase === "pick" && st.both && !st.locked[st.you] && S.aim) {
+    const p = S.aim;
+    ctx.strokeStyle = "#ff3d9a";
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 12, 0, 7);
+    ctx.moveTo(p.x - 19, p.y); ctx.lineTo(p.x - 7, p.y);
+    ctx.moveTo(p.x + 7, p.y); ctx.lineTo(p.x + 19, p.y);
+    ctx.moveTo(p.x, p.y - 19); ctx.lineTo(p.x, p.y - 7);
+    ctx.moveTo(p.x, p.y + 7); ctx.lineTo(p.x, p.y + 19);
+    ctx.stroke();
+  }
+
+  // my locked shot marker
+  if (S.lockedShot && (st.phase === "pick" || st.phase === "countdown")) {
+    const p = S.lockedShot;
+    const pulse = 1 + Math.sin(performance.now() / 260) * .12;
+    ctx.strokeStyle = "rgba(255,61,154,.85)";
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 9 * pulse, 0, 7); ctx.stroke();
+  }
+
+  drawCountdown();
+  drawBanner(306);
+}
+
+function shotBall() {
+  const st = S.st;
+  if (st.phase === "reveal" && st.last && st.last.shot) {
+    const p = revealP();
+    const f = Math.min(1, p / .3);
+    const gx = st.last.shot[0], gy = st.last.shot[1];
+    let x = B0.x + (gx - B0.x) * f;
+    let y = B0.y + (gy - B0.y) * f - Math.sin(Math.PI * f) * 30;
+    let r = 13 - 3 * f;
+    if (st.last.result === "saved" && f >= 1) {
+      const e = Math.min(1, (p - .3) / .7);
+      x = gx + Math.sin(e * 9) * 26 * (1 - e);
+      y = gy + 38 * e;
+      r = 12 - 3 * e;
     }
-    if (st.your_shot) S.aim = {x: st.your_shot[0], y: st.your_shot[1]};
-    if (st.your_glove) { S.kx = st.your_glove[0]; S.ky = st.your_glove[1]; }
+    return { x, y, r, gy: y + r * .9 };
+  }
+  return { x: B0.x, y: B0.y, r: 13, gy: B0.y + 12 };
+}
 
-    if (st.phase === "countdown") {
-      if (lastPhase !== "countdown") startCountdown(st.countdown_ms || 0);
-    } else {
-      stopCountdown();
+function glove(x, y, d) {
+  const r = GR * SC;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#3b2f00";
+  ctx.lineWidth = 3;
+  ctx.fillStyle = "#2a6fd1";
+  ctx.fillRect(-r * .62, r * .55, r * 1.24, r * .62);
+  ctx.strokeRect(-r * .62, r * .55, r * 1.24, r * .62);
+  ctx.fillStyle = "#ffd23f";
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.ellipse((i - 1.5) * r * .4, -r * .78 - (i === 1 || i === 2 ? r * .1 : 0), r * .2, r * .42, 0, 0, 7);
+    ctx.fill(); ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.ellipse(d * r * .85, r * .05, r * .3, r * .5, d * .7, 0, 7);
+  ctx.fill(); ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r * .82, r * .85, 0, 0, 7);
+  ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = "rgba(59,47,0,.35)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = -1; i <= 1; i++) {
+    ctx.moveTo(i * r * .4, -r * .5);
+    ctx.lineTo(i * r * .4, r * .1);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawKeeper() {
+  const st = S.st;
+
+  // sky + stand
+  let g = ctx.createLinearGradient(0, 0, 0, VP);
+  g.addColorStop(0, "#6fb0e6");
+  g.addColorStop(1, "#d3e8f6");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, VP);
+  ctx.fillStyle = "#5d6b7a";
+  ctx.fillRect(0, VP - 72, W, 72);
+  for (let r = 0; r < 4; r++) {
+    for (let i = 0; i < 64; i++) {
+      ctx.fillStyle = (i * 7 + r * 3) % 5 ? "#8d9aa8" : (i % 2 ? "#d6402f" : "#2a6fd1");
+      ctx.beginPath();
+      ctx.arc(i * 10 + 5 + (r % 2) * 5, VP - 62 + r * 14, 3.6, 0, 7);
+      ctx.fill();
     }
-    lastPhase = st.phase;
-    syncUI();
   }
+  ctx.fillStyle = "#2f3b48";
+  ctx.fillRect(0, VP - 8, W, 8);
 
-  function dots(p) {
-    const log = (state.log && state.log[p]) || [];
-    let s = "";
-    for (let i = 0; i < 5; i++) s += log[i] === true ? "⚽" : log[i] === false ? "✗" : "·";
-    return s;
+  // receding pitch
+  const zs = [0, .12, .28, .5, .8, 1.2, 1.8, 2.8, 4.5, 8, 20, 1e6];
+  for (let i = 0; i < zs.length - 1; i++) {
+    ctx.fillStyle = i % 2 ? "#2f8f3a" : "#37a044";
+    const y0 = yz(zs[i + 1]), y1 = yz(zs[i]);
+    ctx.fillRect(0, y0, W, y1 - y0 + 1);
   }
+  ctx.fillStyle = "#2a7a33";
+  ctx.fillRect(0, GB, W, H - GB);
 
-  function canShoot() {
-    return !!(state && state.both && state.phase === "pick" && me === state.shooter &&
-              !state.locked[me] && !busy);
+  // goal line + boxes
+  ctx.strokeStyle = "rgba(255,255,255,.8)";
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0, GB); ctx.lineTo(W, GB); ctx.stroke();
+  const box = (hw, z) => {
+    const y = yz(z), x = hw * MM * sz(z);
+    ctx.beginPath();
+    ctx.moveTo(CX - hw * MM, GB);
+    ctx.lineTo(CX - x, y);
+    ctx.lineTo(CX + x, y);
+    ctx.lineTo(CX + hw * MM, GB);
+    ctx.stroke();
+  };
+  box(20.15, 1.5);
+  box(9.16, .5);
+
+  // penalty spot
+  ctx.fillStyle = "#fff";
+  ctx.beginPath(); ctx.ellipse(CX, yz(.88), 5, 2, 0, 0, 7); ctx.fill();
+
+  // shooter
+  const reveal = st.phase === "reveal";
+  const p = revealP();
+  const kick = reveal && p < .22;
+  const fs = sz(1) * MM * 1.4;
+  const fy = yz(1);
+  const sway = (!reveal && (st.phase === "pick" || st.phase === "countdown"))
+    ? Math.sin(performance.now() / 300) * fs * .03 : 0;
+
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#f2c9a0";
+  ctx.lineWidth = fs * .17;
+  ctx.beginPath();
+  ctx.moveTo(CX - fs * .14, fy - fs * .85);
+  ctx.lineTo(CX - fs * .17, fy - fs * .08);
+  ctx.moveTo(CX + fs * .14, fy - fs * .85);
+  if (kick) ctx.lineTo(CX + fs * .5, fy - fs * .4);
+  else ctx.lineTo(CX + fs * .17, fy - fs * .08);
+  ctx.stroke();
+
+  ctx.strokeStyle = "#111";
+  ctx.lineWidth = fs * .2;
+  ctx.beginPath();
+  ctx.moveTo(CX - fs * .17, fy - fs * .05);
+  ctx.lineTo(CX - fs * .19, fy);
+  if (!kick) {
+    ctx.moveTo(CX + fs * .17, fy - fs * .05);
+    ctx.lineTo(CX + fs * .19, fy);
+  } else {
+    ctx.moveTo(CX + fs * .5, fy - fs * .4);
+    ctx.lineTo(CX + fs * .55, fy - fs * .36);
   }
-  function canKeep() {
-    return !!(state && state.both && state.phase === "pick" && me === state.keeper &&
-              !state.locked[me] && !busy);
-  }
+  ctx.stroke();
 
-  function syncUI() {
-    const st = state;
-    $("n0").textContent = playerName(0);
-    $("n1").textContent = playerName(1);
-    $("g0").textContent = st.score[0];
-    $("g1").textContent = st.score[1];
-    $("p0").textContent = dots(0);
-    $("p1").textContent = dots(1);
-    const shooter = st.shooter, keeper = st.keeper;
-    $("r0").textContent = st.phase === "done" ? "" : (0 === shooter ? "Shooting" : "Keeping");
-    $("r1").textContent = st.phase === "done" ? "" : (1 === shooter ? "Shooting" : "Keeping");
-    $("pl0").classList.toggle("on", st.phase !== "done" && 0 === shooter);
-    $("pl1").classList.toggle("on", st.phase !== "done" && 1 === shooter);
+  ctx.fillStyle = "#f4f4f4";
+  ctx.fillRect(CX - fs * .27, fy - fs * 1.05, fs * .54, fs * .3);
 
-    if (st.phase === "done") {
-      roleEl.hidden = true;
-    } else {
-      roleEl.hidden = false;
-      const mine = st.shooter === me;
-      roleEl.className = "role " + (mine ? "shoot" : "keep");
-      roleMain.textContent = mine ? "YOU ARE SHOOTING" : "YOU ARE KEEPING";
-      const other = mine ? st.keeper : st.shooter;
-      roleSub.textContent = mine ? (playerName(other) + " is keeping") : (playerName(other) + " is shooting");
+  const shooterCol = st.last && st.last.shooter === st.you ? "#ff69b4" : "#d6402f";
+  ctx.fillStyle = shooterCol;
+  ctx.fillRect(CX - fs * .27, fy - fs * 1.6, fs * .54, fs * .58);
+
+  ctx.strokeStyle = shooterCol;
+  ctx.lineWidth = fs * .15;
+  ctx.beginPath();
+  ctx.moveTo(CX - fs * .3, fy - fs * 1.5);
+  ctx.lineTo(CX - fs * .45, fy - fs * 1.0 + sway);
+  ctx.moveTo(CX + fs * .3, fy - fs * 1.5);
+  ctx.lineTo(CX + fs * .45, fy - fs * 1.0 - sway);
+  ctx.stroke();
+
+  ctx.fillStyle = "#f2c9a0";
+  ctx.beginPath(); ctx.arc(CX, fy - fs * 1.78, fs * .17, 0, 7); ctx.fill();
+  ctx.fillStyle = "#3a2a1a";
+  ctx.beginPath(); ctx.arc(CX, fy - fs * 1.83, fs * .17, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = "#fff";
+  [-1, 1].forEach(s => { ctx.beginPath(); ctx.arc(CX + s * fs * .07, fy - fs * 1.77, fs * .035, 0, 7); ctx.fill(); });
+  ctx.fillStyle = "#111";
+  [-1, 1].forEach(s => { ctx.beginPath(); ctx.arc(CX + s * fs * .07, fy - fs * 1.77, fs * .016, 0, 7); ctx.fill(); });
+
+  // ball coming at you
+  let bx = CX, by = yz(.88), br = Math.max(7, 24 * sz(.88));
+  let gx = CX, gy = by + br * .9;
+  if (reveal && st.last && st.last.shot) {
+    const T = toScreenK(st.last.shot[0], st.last.shot[1]);
+    const t2 = Math.min(1, p / .32);
+    const s = sz(.88 * (1 - t2));
+    const Hh = (GB - T.y) * t2 + Math.sin(Math.PI * t2) * 30;
+    bx = CX + (T.x - CX) * t2 * s;
+    by = VP + (SN - Hh) * s;
+    br = Math.max(7, 24 * s);
+    gx = bx;
+    gy = VP + SN * s;
+    if (st.last.result === "saved" && t2 >= 1) {
+      const e = Math.min(1, (p - .32) / .68);
+      bx = T.x - Math.sin(e * 8) * 40 * e;
+      by = T.y + 50 * e;
+      br = 24 / (1 + 2 * e);
+      gy = by + br;
     }
+  }
+  drawBall(bx, by, br, gy);
 
-    const iAmKeeper = st.phase !== "done" && me === st.keeper;
-    lockBtn.hidden = !(st.phase === "pick" && iAmKeeper && !st.locked[me]);
-    lockBtn.disabled = !canKeep();
-    hint.textContent = st.phase === "done" ? "" :
-      (me === st.shooter ? "Tap the goal where you want to shoot." :
-       "Drag the gloves, then tap Lock gloves.");
+  // goal frame around you
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 8;
+  ctx.lineCap = "square";
+  ctx.beginPath();
+  ctx.moveTo(SL, GB + 10);
+  ctx.lineTo(SL, GB - 224);
+  ctx.lineTo(SL + 480, GB - 224);
+  ctx.lineTo(SL + 480, GB + 10);
+  ctx.stroke();
 
-    resetBtn.hidden = st.phase !== "done";
-    cv.style.cursor = (st.phase === "pick" && me === st.shooter && !st.locked[me]) ? "crosshair" :
-                      (st.phase === "pick" && me === st.keeper && !st.locked[me]) ? "grab" : "default";
+  // your gloves
+  const gl = S.gloveDrawn;
+  const gyS = GB - (G.b - gl.y) * SC;
+  glove(SL + (G.r - (gl.x + GO)) * SC, gyS, 1);
+  glove(SL + (G.r - (gl.x - GO)) * SC, gyS, -1);
 
-    if (st.phase === "countdown") {
-      msg.textContent = "Locked in — get ready…";
-    } else if (st.phase === "pick") {
-      if (st.locked[me]) {
-        msg.textContent = "Locked in — waiting for " + playerName(1 - me) + "…";
-      } else if (me === st.shooter) {
-        msg.textContent = "Your turn — tap where to shoot.";
-      } else {
-        msg.textContent = "Your turn — drag the gloves, then lock.";
+  drawCountdown();
+  drawBanner(204);
+}
+
+function drawCountdown() {
+  const st = S.st;
+  if (st.phase !== "countdown") return;
+  const n = Math.ceil(cdLeft());
+  if (n <= 0 || n > 3) return;
+  const frac = cdLeft() - Math.floor(cdLeft());
+  bigText(String(n), "#fff", 96 + frac * 26, H / 2 - 10);
+}
+
+function drawBanner(y) {
+  const txt = resultText();
+  if (!txt) return;
+  const color = S.st.last.result === "goal" ? "#ffe14d" : "#fff";
+  bigText(txt, color, 56, y);
+}
+
+/* ============================================================ loop */
+let lastFrame = 0;
+function frame(ts) {
+  const dt = Math.min(.05, (ts - lastFrame) / 1000 || 0);
+  lastFrame = ts;
+
+  const k = Math.min(1, dt * 18);
+  S.gloveDrawn.x += (S.glove.x - S.gloveDrawn.x) * k;
+  S.gloveDrawn.y += (S.glove.y - S.gloveDrawn.y) * k;
+
+  if (S.st) {
+    if (S.st.phase === "countdown") {
+      const n = Math.ceil(cdLeft());
+      if (n !== S.lastTick) {
+        S.lastTick = n;
+        if (n > 0) sfx.tick();
+        else if (!S.whistled) { S.whistled = true; sfx.go(); }
       }
-    } else if (st.phase === "reveal" && st.last) {
-      const l = st.last;
-      if (l.result === "goal") {
-        msg.textContent = l.shooter === me ? "GOAL! You scored." : ("GOAL! " + playerName(l.shooter) + " scored.");
-      } else if (l.result === "saved") {
-        msg.textContent = l.keeper === me ? "SAVED! You kept it out." : ("SAVED by " + playerName(l.keeper) + "!");
-      } else {
-        msg.textContent = playerName(l.shooter) + " missed the target.";
-      }
-    } else if (st.phase === "done") {
-      const a = st.score[0], b = st.score[1];
-      if (st.winner === null) msg.textContent = "Full time: " + a + "–" + b + ". It's a draw.";
-      else if (st.winner === me) msg.textContent = "You win " + Math.max(a, b) + "–" + Math.min(a, b) + "! 🏆";
-      else msg.textContent = playerName(st.winner) + " wins " + Math.max(a, b) + "–" + Math.min(a, b) + ".";
-    } else {
-      msg.textContent = "Get ready…";
     }
+    ctx.clearRect(0, 0, W, H);
+    if (isKeeper()) drawKeeper();
+    else drawShooter();
   }
-
-  async function lockPosition(x, y) {
-    if (!state || busy) return;
-    busy = true;
-    audio();
-    try {
-      const d = await api("/penalty/lock", {room, token, x, y});
-      if (d.state) onState(d.state);
-    } catch (e) {
-      toast(e.message);
-    } finally {
-      busy = false;
-      if (state) syncUI();
-    }
-  }
-
-  async function doReset() {
-    if (!room) return;
-    try {
-      const d = await api("/penalty/reset", {room, token});
-      if (d.state) onState(d.state);
-    } catch (e) { toast(e.message); }
-  }
-
-  async function leaveGame() {
-    try { if (room && token) await api("/penalty/leave", {room, token}); } catch (e) {}
-    clearSession();
-    location.href = "./";
-  }
-
-  /* ---------- input ---------- */
-  function moveGloves(p) {
-    const w = toWorld("K", p);
-    S.kx = clamp(w.x, G.l + GO, G.r - GO);
-    S.ky = clamp(w.y, G.t + 10, G.b - 14);
-  }
-
-  cv.addEventListener("pointerdown", e => {
-    audio();
-    if (canShoot()) {
-      const p = cpt(e);
-      if (p.x < G.l + 5 || p.x > G.r - 5 || p.y < G.t + 5 || p.y > G.b - 5) return;
-      S.aim = p;
-      cv.setPointerCapture(e.pointerId);
-      lockPosition(p.x, p.y);
-    } else if (canKeep()) {
-      dragging = true;
-      cv.setPointerCapture(e.pointerId);
-      moveGloves(cpt(e));
-    }
-  });
-  cv.addEventListener("pointermove", e => {
-    const p = cpt(e);
-    if (canShoot()) {
-      if (p.x > G.l + 5 && p.x < G.r - 5 && p.y > G.t + 5 && p.y < G.b - 5) S.aim = p;
-    } else if (dragging && canKeep()) {
-      moveGloves(p);
-    }
-  });
-  cv.addEventListener("pointerup", () => { dragging = false; });
-  cv.addEventListener("pointercancel", () => { dragging = false; });
-
-  lockBtn.addEventListener("click", () => {
-    if (!canKeep()) return;
-    lockPosition(S.kx, S.ky);
-  });
-  resetBtn.addEventListener("click", doReset);
-  $("leave").addEventListener("click", leaveGame);
-  $("leave-wait").addEventListener("click", leaveGame);
-  $("retry").addEventListener("click", autoJoin);
-  $("snd").addEventListener("click", () => {
-    muted = !muted;
-    $("snd").textContent = muted ? "🔇" : "🔊";
-    if (!muted) audio();
-  });
-
-  autoJoin();
   requestAnimationFrame(frame);
-})();
+}
+
+/* ============================================================ boot */
+function bind() {
+  $("join-shooter").addEventListener("click", () => joinAs("shooter"));
+  $("join-keeper").addEventListener("click", () => joinAs("keeper"));
+  $("lock").addEventListener("click", () => { sfx.tap(); lockIn(S.glove); });
+  $("cancel").addEventListener("click", () => leave(false));
+  $("leave").addEventListener("click", () => leave(true));
+  $("over-leave").addEventListener("click", () => leave(false));
+  $("again").addEventListener("click", async () => {
+    sfx.tap();
+    try {
+      const d = await api("/penalty/reset", { token: S.token });
+      applyState(d.state);
+    } catch (e) { toast(e.message); }
+  });
+  $("mute").addEventListener("click", () => {
+    muted = !muted;
+    localStorage.setItem("ps2-muted", muted ? "1" : "0");
+    if (!muted) { unlockAudio(); sfx.tap(); }
+    $("mute").textContent = muted ? "🔇" : "🔊";
+  });
+}
+
+async function boot() {
+  bind();
+  requestAnimationFrame(frame);
+
+  const saved = localStorage.getItem(KEY);
+  if (saved) {
+    try {
+      const d = await api("/penalty/state?token=" + encodeURIComponent(saved));
+      if (d.state && d.state.you >= 0) {
+        S.token = saved;
+        applyState(d.state);
+        showMatch();
+        startPolling();
+        return;
+      }
+    } catch (e) {}
+    localStorage.removeItem(KEY);
+  }
+  showEntry();
+}
+
+boot();
 </script>
 </body>
 </html>

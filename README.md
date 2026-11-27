@@ -12,7 +12,7 @@ codes — both players just open the same link.
 
 <p align="center">
   <img src="docs/reveal.png" width="46%" alt="Goal reveal after the countdown">
-  <img src="docs/how-to-play.png" width="46%" alt="Waiting screen with the How to play panel">
+  <img src="docs/entry.png" width="46%" alt="Entry screen: join as shooter or join as keeper">
 </p>
 
 <p align="center">
@@ -36,25 +36,31 @@ codes — both players just open the same link.
 
 ## How to play
 
-### 1. Get both players in
-Open the same URL on two devices. The **first** player to join is the **shooter**
-for kick 1; the **second** player is the **keeper**. When the second player joins,
-the pitch appears on both screens automatically.
+### 1. Pick a side
+Open the same URL on two devices. On the first screen tap **Join as shooter** or
+**Join as keeper** — those are the only two options. You go straight into the
+pitch and wait there; the match starts the moment the other player joins.
+
+If somebody already took that side, you'll be told which one is free.
 
 > No code and no sign-up. There is one shared room per server, so anyone who opens
 > the page joins the same match. Run one match at a time per server.
 
 ### 2. Kick 1 — the shooter
 Tap anywhere inside the goal. Your target locks instantly and stays hidden from
-the keeper. After locking you'll see **“Locked in — waiting for …”**.
+the keeper. You'll see **“Locked in. Waiting for the other player…”**.
 
 ### 3. Kick 1 — the keeper
-Drag the gloves across the goal, then tap **Lock gloves**. Your glove position
-also stays hidden from the shooter.
+You see the pitch from inside the goal, looking at the shooter. **Drag the
+gloves** anywhere across the goal — they follow your finger — then tap
+**Lock gloves**. Your position stays hidden from the shooter.
+
+Every kick opens with a **3 · 2 · 1** countdown and a whistle, with sound cues
+for the kick, the save and the goal.
 
 ### 4. The reveal
-When **both** players have locked, a **3 · 2 · 1** countdown runs and the ball
-flies. The server has already decided the outcome:
+When **both** players have locked, the ball flies and the server reveals the
+result it already decided:
 
 | Result | How it's judged |
 | --- | --- |
@@ -135,14 +141,14 @@ docker run -d -p 8000:8000 --name penalty-shootout penalty-shootout
 
 ```
 Browser (shooter) ─┐
-                   ├─ HTTP polling every 600 ms ─►  server.py  ─►  one in-memory room
+                   ├─ HTTP polling every 500 ms ─►  server.py  ─►  one in-memory room
 Browser (keeper) ──┘                                   │
                                                        ├─ owns shot + glove positions
                                                        ├─ judges goal / save / miss
                                                        └─ runs the round clock
 ```
 
-- Both clients poll `GET /game-api/penalty/state` about twice a second.
+- Both clients poll `GET /game-api/penalty/state` twice a second.
 - A choice is echoed back **only to the player who made it**, after they lock.
 - When both are locked the room enters `countdown` for 3 seconds, then `reveal`
   for 2.8 seconds, then the next kick (or `done`).
@@ -172,7 +178,7 @@ Browser (keeper) ──┘                                   │
 | --- | --- | --- | --- |
 | `GET` | `/game-api/health` | — | health check |
 | `GET` | `/game-api/penalty/state` | `?token=` | full match state for that player |
-| `POST` | `/game-api/penalty/join` | `{token?, name?}` | join / reconnect |
+| `POST` | `/game-api/penalty/join` | `{token?, name?, role?}` | join / reconnect; `role` is `shooter` or `keeper` |
 | `POST` | `/game-api/penalty/lock` | `{room, token, x, y}` | lock a shot or glove position |
 | `POST` | `/game-api/penalty/reset` | `{room, token}` | start a new shootout |
 | `POST` | `/game-api/penalty/leave` | `{room, token}` | free your seat |
@@ -204,7 +210,7 @@ Colours and fonts are CSS variables at the top of `index.html` — change the
 - One shared match per server.
 - Rooms are in memory: restarting the service ends the current match.
 - No chat, spectators, or persistent score history.
-- If a player closes the tab, their seat is freed after two minutes of inactivity.
+- If a player closes the tab, their seat is freed after a minute of inactivity.
 
 ---
 
