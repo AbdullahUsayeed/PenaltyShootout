@@ -1,0 +1,16 @@
+[Unit]
+Description=Penalty Shootout - two-player online game
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/opt/penalty-shootout
+Environment=HOST=127.0.0.1
+Environment=PORT=5003
+ExecStart=/usr/bin/python3 /opt/penalty-shootout/server.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

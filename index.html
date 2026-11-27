@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a001a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="A free two-player online penalty shootout. Shooter taps a target, keeper drags the gloves, both choices stay hidden until the 3-2-1 reveal.">
+<title>Penalty Shootout · two-player online game</title>
+<style>
+:root{
+  --bg:#1a001a;--bg2:#3d004d;--pink:#FF69B4;--pink-l:#FFB6C1;
+  --text:#FFD6E8;--muted:#c98fb3;--card:rgba(45,0,45,.78);
+  --ink:#22301f;--red:#d6402f;--blue:#2a6fd1;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:radial-gradient(circle at 50% 0%,var(--bg2) 0%,var(--bg) 62%);
+  color:var(--text);min-height:100vh;min-height:100dvh;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  -webkit-tap-highlight-color:transparent;
+}
+[hidden]{display:none!important}
+a{color:var(--pink-l)}
+main{max-width:660px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 14px calc(34px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.back{color:var(--pink-l);text-decoration:none;font-size:13px;opacity:.9;white-space:nowrap}
+.back:active{opacity:.6}
+.title{font-weight:800;letter-spacing:.4px;margin-left:auto;color:#fff}
+.leave{font:600 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--pink-l);background:rgba(255,105,180,.12);border:1px solid rgba(255,105,180,.35);border-radius:999px;padding:7px 12px;cursor:pointer;margin-left:4px}
+.leave:active{opacity:.6}
+.panel{background:var(--card);border:1px solid rgba(255,105,180,.25);border-radius:20px;padding:22px 20px;box-shadow:0 18px 50px rgba(0,0,0,.28);backdrop-filter:blur(12px)}
+.eyebrow{font-size:11px;letter-spacing:2.4px;text-transform:uppercase;color:var(--pink);margin:0 0 8px}
+h1{font-size:clamp(24px,7vw,32px);line-height:1.12;margin:0 0 10px;color:#fff}
+.sub{color:var(--muted);font-size:14px;line-height:1.5;margin:0 0 8px}
+.small{font-size:12px;color:var(--muted)}
+.msg{min-height:1.4em;font-size:13px;color:var(--pink-l);margin:14px 0 0}
+.waitdots{display:flex;gap:6px;margin:18px 0 4px}
+.waitdots span{width:7px;height:7px;border-radius:50%;background:var(--pink);animation:blink 1.2s infinite}
+.waitdots span:nth-child(2){animation-delay:.18s}
+.waitdots span:nth-child(3){animation-delay:.36s}
+@keyframes blink{0%,100%{opacity:.2}50%{opacity:1}}
+.row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+button{font:inherit;cursor:pointer;border-radius:12px;border:1px solid transparent;padding:11px 15px;transition:transform .12s,opacity .2s}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.4;cursor:default;transform:none}
+.primary{background:var(--pink);color:#2a001f;font-weight:800}
+.secondary{background:rgba(255,105,180,.16);border-color:rgba(255,105,180,.45);color:var(--text);font-weight:700}
+.ghost{background:transparent;border-color:rgba(255,255,255,.18);color:var(--text);font-weight:600}
+.score{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.pcard{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:9px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0}
+.pcard.on{border-color:var(--pink);background:rgba(255,105,180,.13);box-shadow:0 0 22px rgba(255,105,180,.12)}
+.pcard b{display:block;font-size:13px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard small{display:block;font-size:10.5px;color:var(--muted);letter-spacing:.4px}
+.num{text-align:right}
+.num .g{font-size:28px;font-weight:800;line-height:1;color:var(--pc,#fff)}
+.num .dots{font-size:11px;letter-spacing:1px;white-space:nowrap;margin-top:3px}
+.role{max-width:640px;margin:0 auto 10px;border-radius:12px;padding:8px 14px;display:flex;flex-direction:column;gap:2px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);text-align:center}
+.role b{font-size:12px;letter-spacing:2px;color:#fff}
+.role small{font-size:11px;color:var(--muted)}
+.role.shoot{border-color:rgba(255,105,180,.55);background:rgba(255,105,180,.14)}
+.role.keep{border-color:rgba(42,111,209,.6);background:rgba(42,111,209,.14)}
+.role-pill{display:inline-block;margin:2px 0 4px;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid rgba(255,255,255,.15)}
+.role-pill.shoot{background:rgba(255,105,180,.16);border-color:rgba(255,105,180,.5);color:#fff}
+.role-pill.keep{background:rgba(42,111,209,.16);border-color:rgba(42,111,209,.6);color:#fff}
+.canvas-wrap{position:relative;max-width:640px;margin:0 auto}
+canvas{width:100%;max-width:640px;display:block;margin:0 auto;border:3px solid var(--ink);border-radius:12px;background:#2f8f3a;touch-action:none}
+.countdown{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(26,0,26,.3);border-radius:12px;pointer-events:none;color:#fff}
+.countdown span{font:800 clamp(70px,22vw,116px)/1 Georgia,"Times New Roman",serif;text-shadow:0 0 40px #FF69B4,0 8px 26px #000}
+.countdown span.tick{animation:cd .5s ease}
+.countdown small{font-size:10px;letter-spacing:4px;color:var(--pink-l);margin-top:4px}
+@keyframes cd{from{transform:scale(1.4);opacity:.35}to{transform:scale(1);opacity:1}}
+.lockbar{display:flex;gap:8px;margin:10px auto 0;max-width:640px}
+.lockbar .primary{flex:1;padding:14px;font-size:16px}
+.hint{text-align:center;font-size:12px;color:var(--muted);margin:10px 0 0}
+#msg{margin:10px 0 0;min-height:2.6em;text-align:center;font-size:14px;color:var(--text)}
+.actions{display:flex;justify-content:center;gap:8px;margin-top:10px}
+.help{margin:10px 0 0;font-size:11.5px;color:var(--muted);text-align:center;line-height:1.5}
+.howto{margin:16px 0 0;font-size:12.5px;color:var(--muted);line-height:1.55;border-top:1px solid rgba(255,105,180,.18);padding-top:12px}
+.howto summary{cursor:pointer;color:var(--pink-l);font-weight:700;font-size:12px;letter-spacing:.4px;text-transform:uppercase}
+.howto ol{margin:10px 0 0;padding-left:20px}
+.howto li{margin:0 0 7px}
+.howto b{color:#fff}
+.howto .tip{margin:10px 0 0;font-style:italic;opacity:.85}
+.toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b002b;color:#fff;border:1px solid rgba(255,105,180,.45);padding:11px 16px;border-radius:999px;font-size:13px;z-index:90;box-shadow:0 10px 30px #0008;max-width:90vw;text-align:center}
+@media(max-width:380px){.num .g{font-size:24px}.pcard{padding:8px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <a class="back" href="./">⚽ Penalty Shootout</a>
+    <div class="title" aria-hidden="true"></div>
+    <button id="snd" class="leave" aria-label="Sound">🔊</button>
+    <button id="leave" class="leave" hidden>Leave</button>
+  </div>
+
+  <section id="waiting" class="panel" hidden>
+    <p class="eyebrow">Two players · one shared room</p>
+    <h1 id="wait-title">You're in.</h1>
+    <p class="sub" id="wait-text">Joining…</p>
+    <div id="wait-role" class="role-pill" hidden></div>
+    <div class="waitdots"><span></span><span></span><span></span></div>
+    <p class="small" id="wait-hint">Open this same page on the other device. The first player shoots, the second keeps — no code, no sign-up.</p>
+    <div class="row-actions">
+      <button id="retry" class="secondary">Try again</button>
+      <button id="leave-wait" class="ghost">Leave</button>
+    </div>
+    <p id="wait-msg" class="msg" aria-live="polite"></p>
+    <details class="howto" open>
+      <summary>How to play</summary>
+      <ol>
+        <li><b>Open this link on two devices.</b> The first one to join shoots first; the second keeps.</li>
+        <li><b>Shooter:</b> tap anywhere inside the goal to lock in your shot.</li>
+        <li><b>Keeper:</b> drag the gloves across the goal, then tap <b>Lock gloves</b>.</li>
+        <li>Both choices stay secret. When both players lock, a <b>3 · 2 · 1</b> countdown reveals the kick and the ball flies.</li>
+        <li><b>5 kicks each.</b> A goal is a point. Roles swap after every kick. Most goals after 10 kicks wins; a draw is possible.</li>
+      </ol>
+      <p class="tip">Tip: testing alone? Open the page in a normal window and a private window — you play both roles.</p>
+    </details>
+  </section>
+
+  <section id="game" hidden>
+    <div class="score">
+      <div class="pcard" id="pl0" style="--pc:#d6402f">
+        <div><b id="n0">You</b><small id="r0">Shooting</small></div>
+        <div class="num"><div class="g" id="g0">0</div><div class="dots" id="p0">· · · · ·</div></div>
+      </div>
+      <div class="pcard" id="pl1" style="--pc:#2a6fd1">
+        <div><b id="n1">Player 2</b><small id="r1">Keeping</small></div>
+        <div class="num"><div class="g" id="g1">0</div><div class="dots" id="p1">· · · · ·</div></div>
+      </div>
+    </div>
+
+    <div id="role" class="role" hidden><b id="role-main"></b><small id="role-sub"></small></div>
+
+    <div class="canvas-wrap">
+      <canvas id="cv" width="640" height="420" aria-label="Penalty view"></canvas>
+      <div id="countdown" class="countdown" hidden>
+        <span id="countdown-num">3</span>
+        <small>GET READY</small>
+      </div>
+    </div>
+
+    <div class="lockbar">
+      <button id="lockgloves" class="primary" hidden>Lock gloves</button>
+    </div>
+    <p id="hint" class="hint"></p>
+    <p id="msg" aria-live="polite">Waiting…</p>
+    <div class="actions">
+      <button id="reset" class="secondary" hidden>New shootout</button>
+    </div>
+    <details class="howto">
+      <summary>How to play</summary>
+      <ol>
+        <li><b>Shooter:</b> tap a spot inside the goal. Your target locks immediately and stays hidden from the keeper.</li>
+        <li><b>Keeper:</b> drag the gloves, then tap <b>Lock gloves</b>. Your position stays hidden from the shooter.</li>
+        <li>When both are locked: <b>3 · 2 · 1</b> → the ball flies. Glove contact = save; outside the goal = miss.</li>
+        <li>Roles swap every kick. 5 kicks each, most goals wins.</li>
+      </ol>
+    </details>
+  </section>
+</main>
+<div id="toast" class="toast" hidden></div>
+
+<script>
+(() => {
+  "use strict";
+  const API = "/game-api";
+  const SESSION = "penalty-session";
+  const $ = id => document.getElementById(id);
+  const cv = $("cv"), ctx = cv.getContext("2d");
+  const W = 640, H = 420;
+  const G = {l: 170, r: 470, t: 70, b: 210};
+  const B0 = {x: 320, y: 345};
+  const GO = 36, GR = 30;
+  const COL = ["#d6402f", "#2a6fd1"];
+  const SC = 1.6, SL = 80, GB = 380;
+
+  let state = null, room = "", token = "", me = -1;
+  let pollTimer = null, retryTimer = null, joining = false, busy = false, toastTimer = null;
+  let lastPhase = "", lastRound = -1, dragging = false;
+  let countdownTimer = null, countdownEnd = 0, lastCount = "";
+  let revealKey = "", revealT = 0, lastTs = 0;
+
+  const msg = $("msg"), waiting = $("waiting"), game = $("game"), toastEl = $("toast");
+  const roleEl = $("role"), roleMain = $("role-main"), roleSub = $("role-sub");
+  const waitRole = $("wait-role"), countdownEl = $("countdown"), countdownNum = $("countdown-num");
+  const lockBtn = $("lockgloves"), resetBtn = $("reset"), hint = $("hint");
+
+  /* ---------- sound ---------- */
+  let AC = null, muted = false;
+  function audio() {
+    try {
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+      if (AC.state === "suspended") AC.resume();
+    } catch (e) {}
+    return AC;
+  }
+  function beep(f, d, v) {
+    if (muted) return;
+    const a = audio(); if (!a) return;
+    const t = a.currentTime, o = a.createOscillator(), g = a.createGain();
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(v, t + .01);
+    g.gain.exponentialRampToValueAtTime(.001, t + d);
+    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + .02);
+  }
+  function noise(a, d) {
+    const n = a.sampleRate * d | 0, b = a.createBuffer(1, n, a.sampleRate), c = b.getChannelData(0);
+    for (let i = 0; i < n; i++) c[i] = Math.random() * 2 - 1;
+    const s = a.createBufferSource(); s.buffer = b; return s;
+  }
+  function hit(f0, f1, d, v, nt, nf, nd, nv) {
+    if (muted) return;
+    const a = audio(); if (!a) return;
+    const t = a.currentTime, o = a.createOscillator(), g = a.createGain();
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + d * .8);
+    g.gain.setValueAtTime(v, t);
+    g.gain.exponentialRampToValueAtTime(.001, t + d);
+    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + .02);
+    const n = noise(a, nd), f = a.createBiquadFilter(), ng = a.createGain();
+    f.type = nt; f.frequency.value = nf;
+    ng.gain.setValueAtTime(nv, t);
+    ng.gain.exponentialRampToValueAtTime(.001, t + nd);
+    n.connect(f); f.connect(ng); ng.connect(a.destination); n.start(t);
+  }
+  function kickSnd() { hit(220, 70, .16, .7, "bandpass", 900, .08, .5); }
+  function thumpSnd() { hit(150, 45, .3, .95, "lowpass", 700, .14, .7); }
+  function whistle() {
+    if (muted) return;
+    const a = audio(); if (!a) return;
+    const t = a.currentTime, g = a.createGain(), l = a.createOscillator(), lg = a.createGain();
+    l.frequency.value = 32; lg.gain.value = 200; l.connect(lg);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(.3, t + .02);
+    g.gain.setValueAtTime(.3, t + .5);
+    g.gain.exponentialRampToValueAtTime(.001, t + .78);
+    g.connect(a.destination);
+    [2800, 2865].forEach(f => {
+      const o = a.createOscillator(); o.frequency.value = f;
+      lg.connect(o.frequency); o.connect(g); o.start(t); o.stop(t + .8);
+    });
+    l.start(t); l.stop(t + .8);
+  }
+
+  /* ---------- view state ---------- */
+  const S = {phase: "ready", kx: 320, ky: 170, to: null, t: 0, res: "", arm: 0, aim: null};
+  function shooterIdx() { return state ? state.shooter : 0; }
+  function keeperIdx() { return state ? state.keeper : 1; }
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const toWorld = (v, p) => v === "K"
+    ? {x: G.r - (p.x - SL) / SC, y: G.b - (GB - p.y) / SC} : p;
+  const toScreen = (v, w) => v === "K"
+    ? {x: SL + (G.r - w.x) * SC, y: GB - (G.b - w.y) * SC} : w;
+  const cpt = e => {
+    const r = cv.getBoundingClientRect();
+    return {x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height};
+  };
+
+  /* ---------- drawing (from Penalty Shootout.html) ---------- */
+  function ballS() {
+    if (S.phase === "fly" && S.to) {
+      const t = S.t;
+      return {x: B0.x + (S.to.x - B0.x) * t, y: B0.y + (S.to.y - B0.y) * t - Math.sin(Math.PI * t) * 34, r: 13 - 6 * t, gy: B0.y + (S.to.y - B0.y) * t};
+    }
+    if ((S.phase === "result" || S.phase === "done") && S.to) {
+      return {x: S.to.x, y: S.to.y, r: 7, gy: S.to.y + 3};
+    }
+    return {x: B0.x, y: B0.y, r: 13, gy: B0.y + 9};
+  }
+
+  function drawShooter() {
+    ctx.fillStyle = "#9fd0f0"; ctx.fillRect(0, 0, W, 60);
+    ctx.fillStyle = "#6f7d8c"; ctx.fillRect(0, 38, W, 26);
+    for (let i = 0; i < 40; i++) {
+      ctx.fillStyle = i % 2 ? "#8795a4" : "#566472";
+      ctx.fillRect(i * 16 + 2, 44, 8, 8);
+    }
+    const sh = (H - 62) / 8;
+    for (let i = 0; i < 8; i++) {
+      ctx.fillStyle = i % 2 ? "#2f8f3a" : "#37a044";
+      ctx.fillRect(0, 62 + i * sh, W, sh + 1);
+    }
+    ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, G.b); ctx.lineTo(W, G.b); ctx.stroke();
+    ctx.strokeRect(100, G.b, 440, 190);
+    ctx.strokeRect(205, G.b, 230, 70);
+    ctx.beginPath(); ctx.arc(B0.x, B0.y + 9, 3, 0, 7);
+    ctx.fillStyle = "#fff"; ctx.fill();
+
+    ctx.fillStyle = "rgba(20,30,20,.35)";
+    ctx.fillRect(G.l, G.t, G.r - G.l, G.b - G.t);
+    ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = G.l; x <= G.r; x += 15) { ctx.moveTo(x, G.t); ctx.lineTo(x, G.b); }
+    for (let y = G.t; y <= G.b; y += 14) { ctx.moveTo(G.l, y); ctx.lineTo(G.r, y); }
+    ctx.stroke();
+
+    const k = S.kx, fy = G.b + 2, a = S.arm, kc = COL[keeperIdx()];
+    ctx.fillStyle = "rgba(0,0,0,.25)";
+    ctx.beginPath(); ctx.ellipse(k, fy + 3, 22, 5, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = "#222"; ctx.lineWidth = 7; ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(k - 7, fy - 28); ctx.lineTo(k - 9, fy);
+    ctx.moveTo(k + 7, fy - 28); ctx.lineTo(k + 9, fy);
+    ctx.stroke();
+    ctx.fillStyle = kc; ctx.fillRect(k - 14, fy - 72, 28, 46);
+    ctx.strokeStyle = kc; ctx.lineWidth = 7; ctx.beginPath();
+    for (const s of [-1, 1]) {
+      ctx.moveTo(k + s * 14, fy - 66);
+      ctx.lineTo(k + s * GO, S.ky);
+    }
+    ctx.stroke();
+    ctx.fillStyle = "#ffd23f";
+    for (const s of [-1, 1]) {
+      ctx.beginPath(); ctx.arc(k + s * GO, S.ky, 22, 0, 7); ctx.fill();
+    }
+    ctx.fillStyle = "#f2c9a0";
+    ctx.beginPath(); ctx.arc(k, fy - 82, 10, 0, 7); ctx.fill();
+
+    const b = ballS();
+    ctx.fillStyle = "rgba(0,0,0,.28)";
+    ctx.beginPath(); ctx.ellipse(b.x, b.gy, b.r * .9, b.r * .35, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.strokeStyle = "#222"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#222";
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r * .38, 0, 7); ctx.fill();
+
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 6; ctx.lineCap = "square";
+    ctx.beginPath();
+    ctx.moveTo(G.l, G.b); ctx.lineTo(G.l, G.t);
+    ctx.lineTo(G.r, G.t); ctx.lineTo(G.r, G.b);
+    ctx.stroke();
+
+    if (S.phase === "ready" && S.aim && me === shooterIdx()) {
+      const {x, y} = S.aim;
+      ctx.strokeStyle = COL[shooterIdx()]; ctx.lineWidth = 3; ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(x, y, 13, 0, 7);
+      ctx.moveTo(x - 20, y); ctx.lineTo(x - 7, y);
+      ctx.moveTo(x + 7, y); ctx.lineTo(x + 20, y);
+      ctx.moveTo(x, y - 20); ctx.lineTo(x, y - 7);
+      ctx.moveTo(x, y + 7); ctx.lineTo(x, y + 20);
+      ctx.stroke();
+    }
+    if (S.phase === "result" || S.phase === "done") {
+      const t = S.res === "goal" ? "GOAL!" : S.res === "saved" ? "SAVED!" : S.res === "miss" ? "MISSED" : "";
+      if (t) {
+        ctx.font = "bold 56px Georgia,serif"; ctx.textAlign = "center";
+        ctx.lineWidth = 6; ctx.strokeStyle = "#222";
+        ctx.fillStyle = S.res === "goal" ? "#ffe14d" : "#fff";
+        ctx.strokeText(t, W / 2, 290); ctx.fillText(t, W / 2, 290);
+      }
+    }
+  }
+
+  function glove(x, y, d) {
+    const r = GR * SC;
+    ctx.save(); ctx.translate(x, y); ctx.lineJoin = "round";
+    ctx.strokeStyle = "#3b2f00"; ctx.lineWidth = 3;
+    ctx.fillStyle = COL[keeperIdx()];
+    ctx.fillRect(-r * .62, r * .55, r * 1.24, r * .62);
+    ctx.strokeRect(-r * .62, r * .55, r * 1.24, r * .62);
+    ctx.fillStyle = "#ffd23f";
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.ellipse((i - 1.5) * r * .4, -r * .78 - (i === 1 || i === 2 ? r * .1 : 0), r * .2, r * .42, 0, 0, 7);
+      ctx.fill(); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.ellipse(d * r * .85, r * .05, r * .3, r * .5, d * .7, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, 0, r * .82, r * .85, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = "rgba(59,47,0,.35)"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = -1; i <= 1; i++) { ctx.moveTo(i * r * .4, -r * .5); ctx.lineTo(i * r * .4, r * .1); }
+    ctx.stroke(); ctx.restore();
+  }
+
+  function drawKeeper() {
+    const VP = 228, K = 1.6, SN = GB - VP, cx = 320, M = 65.6;
+    const yz = z => VP + SN / (1 + K * z);
+    const sc = z => 1 / (1 + K * z);
+    let g = ctx.createLinearGradient(0, 0, 0, VP);
+    g.addColorStop(0, "#6fb0e6"); g.addColorStop(1, "#d3e8f6");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, VP);
+    ctx.fillStyle = "#5d6b7a"; ctx.fillRect(0, VP - 72, W, 72);
+    for (let r = 0; r < 4; r++) for (let i = 0; i < 64; i++) {
+      ctx.fillStyle = (i * 7 + r * 3) % 5 ? "#8d9aa8" : (i % 2 ? "#d6402f" : "#2a6fd1");
+      ctx.beginPath(); ctx.arc(i * 10 + 5 + (r % 2) * 5, VP - 62 + r * 14, 3.6, 0, 7); ctx.fill();
+    }
+    ctx.fillStyle = "#2f3b48"; ctx.fillRect(0, VP - 8, W, 8);
+    const zs = [0, .12, .28, .5, .8, 1.2, 1.8, 2.8, 4.5, 8, 20, 1e6];
+    for (let i = 0; i < zs.length - 1; i++) {
+      ctx.fillStyle = i % 2 ? "#2f8f3a" : "#37a044";
+      const y0 = yz(zs[i + 1]), y1 = yz(zs[i]);
+      ctx.fillRect(0, y0, W, y1 - y0 + 1);
+    }
+    ctx.fillStyle = "#2a7a33"; ctx.fillRect(0, GB, W, H - GB);
+    ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, GB); ctx.lineTo(W, GB); ctx.stroke();
+    const box = (hw, z) => {
+      const y = yz(z), x = hw * M * sc(z);
+      ctx.beginPath();
+      ctx.moveTo(cx - hw * M, GB); ctx.lineTo(cx - x, y);
+      ctx.lineTo(cx + x, y); ctx.lineTo(cx + hw * M, GB); ctx.stroke();
+    };
+    box(20.15, 1.5); box(9.16, .5);
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.ellipse(cx, yz(.88), 5, 2, 0, 0, 7); ctx.fill();
+
+    const fs = sc(1) * M * 1.4, fy = yz(1);
+    const kick = S.phase === "fly" && S.t < .3;
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.strokeStyle = "#f2c9a0"; ctx.lineWidth = fs * .17;
+    ctx.beginPath();
+    ctx.moveTo(cx - fs * .14, fy - fs * .85); ctx.lineTo(cx - fs * .17, fy - fs * .08);
+    ctx.moveTo(cx + fs * .14, fy - fs * .85);
+    kick ? ctx.lineTo(cx + fs * .5, fy - fs * .4) : ctx.lineTo(cx + fs * .17, fy - fs * .08);
+    ctx.stroke();
+    ctx.strokeStyle = "#111"; ctx.lineWidth = fs * .2;
+    ctx.beginPath();
+    ctx.moveTo(cx - fs * .17, fy - fs * .05); ctx.lineTo(cx - fs * .19, fy);
+    if (!kick) { ctx.moveTo(cx + fs * .17, fy - fs * .05); ctx.lineTo(cx + fs * .19, fy); }
+    else { ctx.moveTo(cx + fs * .5, fy - fs * .4); ctx.lineTo(cx + fs * .55, fy - fs * .36); }
+    ctx.stroke();
+    ctx.fillStyle = "#f4f4f4"; ctx.fillRect(cx - fs * .27, fy - fs * 1.05, fs * .54, fs * .3);
+    ctx.fillStyle = COL[shooterIdx()]; ctx.fillRect(cx - fs * .27, fy - fs * 1.6, fs * .54, fs * .58);
+    ctx.strokeStyle = COL[shooterIdx()]; ctx.lineWidth = fs * .15;
+    ctx.beginPath();
+    ctx.moveTo(cx - fs * .3, fy - fs * 1.5); ctx.lineTo(cx - fs * .45, fy - fs * 1.0);
+    ctx.moveTo(cx + fs * .3, fy - fs * 1.5); ctx.lineTo(cx + fs * .45, fy - fs * 1.0);
+    ctx.stroke();
+    ctx.fillStyle = "#f2c9a0";
+    ctx.beginPath(); ctx.arc(cx, fy - fs * 1.78, fs * .17, 0, 7); ctx.fill();
+    ctx.fillStyle = "#3a2a1a";
+    ctx.beginPath(); ctx.arc(cx, fy - fs * 1.83, fs * .17, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = "#fff"; [-1, 1].forEach(s => {
+      ctx.beginPath(); ctx.arc(cx + s * fs * .07, fy - fs * 1.77, fs * .035, 0, 7); ctx.fill();
+    });
+    ctx.fillStyle = "#111"; [-1, 1].forEach(s => {
+      ctx.beginPath(); ctx.arc(cx + s * fs * .07, fy - fs * 1.77, fs * .016, 0, 7); ctx.fill();
+    });
+
+    let bx = cx, by = yz(.88), br = Math.max(7, 24 * sc(.88)), gx = cx, gy = by + br * .9;
+    if (S.to && (S.phase === "fly" || S.phase === "result" || S.phase === "done")) {
+      const T = toScreen("K", S.to), t = Math.min(1, S.t), s = sc(.88 * (1 - t));
+      const Hh = (GB - T.y) * t + Math.sin(Math.PI * t) * 30;
+      bx = cx + (T.x - cx) * t * s; by = VP + (SN - Hh) * s;
+      br = Math.max(7, 24 * s); gx = bx; gy = VP + SN * s;
+    }
+    ctx.fillStyle = "rgba(0,0,0,.28)";
+    ctx.beginPath(); ctx.ellipse(gx, gy, br * .9, br * .3, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.strokeStyle = "#222"; ctx.lineWidth = Math.max(1.5, br / 9);
+    ctx.beginPath(); ctx.arc(bx, by, br, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#222";
+    ctx.beginPath(); ctx.arc(bx, by, br * .38, 0, 7); ctx.fill();
+    for (let i = 0; i < 5; i++) {
+      const an = i * 1.2566 - 1.57;
+      ctx.beginPath(); ctx.arc(bx + Math.cos(an) * br * .78, by + Math.sin(an) * br * .78, br * .14, 0, 7); ctx.fill();
+    }
+
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 8; ctx.lineCap = "square";
+    ctx.beginPath();
+    ctx.moveTo(SL, GB + 10); ctx.lineTo(SL, GB - 224);
+    ctx.lineTo(SL + 480, GB - 224); ctx.lineTo(SL + 480, GB + 10);
+    ctx.stroke();
+
+    const gyS = GB - (G.b - S.ky) * SC;
+    glove(SL + (G.r - (S.kx + GO)) * SC, gyS, 1);
+    glove(SL + (G.r - (S.kx - GO)) * SC, gyS, -1);
+
+    if (S.phase === "result" || S.phase === "done") {
+      const t = S.res === "goal" ? "GOAL!" : S.res === "saved" ? "SAVED!" : S.res === "miss" ? "MISSED" : "";
+      if (t) {
+        ctx.font = "bold 56px Georgia,serif"; ctx.textAlign = "center";
+        ctx.lineWidth = 6; ctx.strokeStyle = "#222";
+        ctx.fillStyle = S.res === "goal" ? "#ffe14d" : "#fff";
+        ctx.strokeText(t, W / 2, 95); ctx.fillText(t, W / 2, 95);
+      }
+    }
+  }
+
+  function frame(ts) {
+    const dt = Math.min(.05, (ts - lastTs) / 1000 || 0);
+    lastTs = ts;
+    if (state && state.phase === "reveal" && state.last) {
+      const key = state.last.round + "-" + state.last.shot[0] + "-" + state.last.shot[1] + "-" + state.last.glove[0];
+      if (key !== revealKey) {
+        revealKey = key;
+        revealT = 0;
+        playReveal(state.last);
+      }
+      revealT = Math.min(1, revealT + dt / 0.8);
+      S.phase = revealT < 1 ? "fly" : "result";
+      S.t = revealT;
+      S.to = state.last.shot;
+      S.kx = state.last.glove[0];
+      S.ky = state.last.glove[1];
+      S.res = state.last.result;
+      S.arm = 1;
+    } else if (state && state.phase === "done" && state.last) {
+      S.phase = "done"; S.t = 1; S.to = state.last.shot;
+      S.kx = state.last.glove[0]; S.ky = state.last.glove[1];
+      S.res = state.last.result; S.arm = 1;
+    } else if (state && state.phase === "countdown") {
+      S.phase = "wait"; S.to = null; S.res = ""; S.t = 0; S.arm = 0;
+      if (me === shooterIdx()) { S.kx = 320; S.ky = 170; }
+      if (me !== shooterIdx()) S.aim = null;
+    } else {
+      S.phase = "ready"; S.to = null; S.res = ""; S.t = 0; S.arm = 0;
+      if (me === shooterIdx()) {
+        if (!S.aim && state && state.your_shot) S.aim = {x: state.your_shot[0], y: state.your_shot[1]};
+      } else {
+        S.aim = null;
+      }
+    }
+    const shooterView = !state || me === shooterIdx();
+    if (shooterView) drawShooter(); else drawKeeper();
+    requestAnimationFrame(frame);
+  }
+
+  function playReveal(last) {
+    whistle();
+    kickSnd();
+    if (last.result === "saved") setTimeout(thumpSnd, 300);
+  }
+
+  /* ---------- countdown ---------- */
+  function setCount(text) {
+    if (text === lastCount) return;
+    lastCount = text;
+    countdownNum.textContent = text;
+    countdownNum.classList.remove("tick");
+    void countdownNum.offsetWidth;
+    countdownNum.classList.add("tick");
+    if (text === "SHOOT!") beep(880, .18, .3);
+    else beep(660, .12, .25);
+  }
+  function startCountdown(ms) {
+    countdownEnd = performance.now() + Math.max(0, ms);
+    countdownEl.hidden = false;
+    lastCount = "";
+    if (countdownTimer) clearInterval(countdownTimer);
+    const tick = () => {
+      const left = countdownEnd - performance.now();
+      if (left <= 0) { setCount("SHOOT!"); return; }
+      setCount(String(Math.ceil(left / 1000)));
+    };
+    tick();
+    countdownTimer = setInterval(tick, 100);
+  }
+  function stopCountdown() {
+    if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+    countdownEl.hidden = true;
+    lastCount = "";
+  }
+
+  /* ---------- network ---------- */
+  function toast(text) {
+    toastEl.textContent = text;
+    toastEl.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toastEl.hidden = true; }, 3600);
+  }
+  function playerName(i) {
+    if (i === me) return "You";
+    const p = state && state.players && state.players[i];
+    return p && p.name ? p.name : ("Player " + (i + 1));
+  }
+  function saveSession() {
+    try { localStorage.setItem(SESSION, JSON.stringify({token, me})); } catch (e) {}
+  }
+  function loadSession() {
+    try { const raw = localStorage.getItem(SESSION); return raw ? JSON.parse(raw) : null; }
+    catch (e) { return null; }
+  }
+  function clearSession() {
+    try { localStorage.removeItem(SESSION); } catch (e) {}
+  }
+  async function api(path, body) {
+    const opt = body === undefined ? {} : {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body)
+    };
+    const res = await fetch(API + path, Object.assign({cache: "no-store"}, opt));
+    let data = {};
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok) {
+      const err = new Error(data.error || ("Request failed (" + res.status + ")"));
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  async function autoJoin() {
+    if (joining) return;
+    joining = true;
+    clearTimeout(pollTimer);
+    clearTimeout(retryTimer);
+    const saved = loadSession();
+    waiting.hidden = false;
+    game.hidden = true;
+    $("leave").hidden = true;
+    $("wait-title").textContent = "You're in.";
+    $("wait-text").textContent = saved ? "Reconnecting…" : "Joining…";
+    $("wait-msg").textContent = "";
+    try {
+      const d = await api("/penalty/join", {
+        token: saved ? saved.token : "",
+        name: (localStorage.getItem("ludo-name") || "")
+      });
+      room = d.room; token = d.token; me = d.player;
+      saveSession();
+      if (d.state) onState(d.state);
+      startPolling();
+    } catch (e) {
+      waiting.hidden = false;
+      game.hidden = true;
+      $("leave").hidden = true;
+      $("wait-title").textContent = "Waiting…";
+      $("wait-text").textContent = e.message;
+      $("wait-msg").textContent = "Trying again automatically…";
+      retryTimer = setTimeout(autoJoin, 5000);
+    } finally {
+      joining = false;
+    }
+  }
+
+  function startPolling() {
+    clearTimeout(pollTimer);
+    const tick = async () => {
+      if (!room) return;
+      try {
+        const d = await api("/penalty/state?token=" + encodeURIComponent(token));
+        if (d.state) onState(d.state);
+      } catch (e) {
+        if (e.status === 404) {
+          clearTimeout(pollTimer);
+          room = ""; token = ""; me = -1; clearSession();
+          autoJoin();
+          return;
+        }
+      }
+      pollTimer = setTimeout(tick, 600);
+    };
+    tick();
+  }
+
+  function onState(st) {
+    state = st;
+    if (st.you >= 0) me = st.you;
+    if (!st.both) {
+      waiting.hidden = false;
+      game.hidden = true;
+      $("leave").hidden = true;
+      $("wait-title").textContent = me >= 0 ? ("You're Player " + (me + 1) + ".") : "You're in.";
+      $("wait-text").textContent = "Waiting for the other player…";
+      $("wait-msg").textContent = "";
+      stopCountdown();
+      if (me >= 0) {
+        waitRole.hidden = false;
+        waitRole.className = "role-pill " + (me === 0 ? "shoot" : "keep");
+        waitRole.textContent = me === 0 ? "You shoot first · then keep" : "You keep first · then shoot";
+      } else {
+        waitRole.hidden = true;
+      }
+      lastPhase = st.phase;
+      return;
+    }
+    waiting.hidden = true;
+    game.hidden = false;
+    $("leave").hidden = false;
+    waitRole.hidden = true;
+
+    if (st.phase === "pick" && st.round !== lastRound) {
+      lastRound = st.round;
+      S.aim = null;
+      S.kx = 320;
+      S.ky = 170;
+      S.to = null;
+      S.res = "";
+      S.t = 0;
+      S.arm = 0;
+    }
+    if (st.your_shot) S.aim = {x: st.your_shot[0], y: st.your_shot[1]};
+    if (st.your_glove) { S.kx = st.your_glove[0]; S.ky = st.your_glove[1]; }
+
+    if (st.phase === "countdown") {
+      if (lastPhase !== "countdown") startCountdown(st.countdown_ms || 0);
+    } else {
+      stopCountdown();
+    }
+    lastPhase = st.phase;
+    syncUI();
+  }
+
+  function dots(p) {
+    const log = (state.log && state.log[p]) || [];
+    let s = "";
+    for (let i = 0; i < 5; i++) s += log[i] === true ? "⚽" : log[i] === false ? "✗" : "·";
+    return s;
+  }
+
+  function canShoot() {
+    return !!(state && state.both && state.phase === "pick" && me === state.shooter &&
+              !state.locked[me] && !busy);
+  }
+  function canKeep() {
+    return !!(state && state.both && state.phase === "pick" && me === state.keeper &&
+              !state.locked[me] && !busy);
+  }
+
+  function syncUI() {
+    const st = state;
+    $("n0").textContent = playerName(0);
+    $("n1").textContent = playerName(1);
+    $("g0").textContent = st.score[0];
+    $("g1").textContent = st.score[1];
+    $("p0").textContent = dots(0);
+    $("p1").textContent = dots(1);
+    const shooter = st.shooter, keeper = st.keeper;
+    $("r0").textContent = st.phase === "done" ? "" : (0 === shooter ? "Shooting" : "Keeping");
+    $("r1").textContent = st.phase === "done" ? "" : (1 === shooter ? "Shooting" : "Keeping");
+    $("pl0").classList.toggle("on", st.phase !== "done" && 0 === shooter);
+    $("pl1").classList.toggle("on", st.phase !== "done" && 1 === shooter);
+
+    if (st.phase === "done") {
+      roleEl.hidden = true;
+    } else {
+      roleEl.hidden = false;
+      const mine = st.shooter === me;
+      roleEl.className = "role " + (mine ? "shoot" : "keep");
+      roleMain.textContent = mine ? "YOU ARE SHOOTING" : "YOU ARE KEEPING";
+      const other = mine ? st.keeper : st.shooter;
+      roleSub.textContent = mine ? (playerName(other) + " is keeping") : (playerName(other) + " is shooting");
+    }
+
+    const iAmKeeper = st.phase !== "done" && me === st.keeper;
+    lockBtn.hidden = !(st.phase === "pick" && iAmKeeper && !st.locked[me]);
+    lockBtn.disabled = !canKeep();
+    hint.textContent = st.phase === "done" ? "" :
+      (me === st.shooter ? "Tap the goal where you want to shoot." :
+       "Drag the gloves, then tap Lock gloves.");
+
+    resetBtn.hidden = st.phase !== "done";
+    cv.style.cursor = (st.phase === "pick" && me === st.shooter && !st.locked[me]) ? "crosshair" :
+                      (st.phase === "pick" && me === st.keeper && !st.locked[me]) ? "grab" : "default";
+
+    if (st.phase === "countdown") {
+      msg.textContent = "Locked in — get ready…";
+    } else if (st.phase === "pick") {
+      if (st.locked[me]) {
+        msg.textContent = "Locked in — waiting for " + playerName(1 - me) + "…";
+      } else if (me === st.shooter) {
+        msg.textContent = "Your turn — tap where to shoot.";
+      } else {
+        msg.textContent = "Your turn — drag the gloves, then lock.";
+      }
+    } else if (st.phase === "reveal" && st.last) {
+      const l = st.last;
+      if (l.result === "goal") {
+        msg.textContent = l.shooter === me ? "GOAL! You scored." : ("GOAL! " + playerName(l.shooter) + " scored.");
+      } else if (l.result === "saved") {
+        msg.textContent = l.keeper === me ? "SAVED! You kept it out." : ("SAVED by " + playerName(l.keeper) + "!");
+      } else {
+        msg.textContent = playerName(l.shooter) + " missed the target.";
+      }
+    } else if (st.phase === "done") {
+      const a = st.score[0], b = st.score[1];
+      if (st.winner === null) msg.textContent = "Full time: " + a + "–" + b + ". It's a draw.";
+      else if (st.winner === me) msg.textContent = "You win " + Math.max(a, b) + "–" + Math.min(a, b) + "! 🏆";
+      else msg.textContent = playerName(st.winner) + " wins " + Math.max(a, b) + "–" + Math.min(a, b) + ".";
+    } else {
+      msg.textContent = "Get ready…";
+    }
+  }
+
+  async function lockPosition(x, y) {
+    if (!state || busy) return;
+    busy = true;
+    audio();
+    try {
+      const d = await api("/penalty/lock", {room, token, x, y});
+      if (d.state) onState(d.state);
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      busy = false;
+      if (state) syncUI();
+    }
+  }
+
+  async function doReset() {
+    if (!room) return;
+    try {
+      const d = await api("/penalty/reset", {room, token});
+      if (d.state) onState(d.state);
+    } catch (e) { toast(e.message); }
+  }
+
+  async function leaveGame() {
+    try { if (room && token) await api("/penalty/leave", {room, token}); } catch (e) {}
+    clearSession();
+    location.href = "./";
+  }
+
+  /* ---------- input ---------- */
+  function moveGloves(p) {
+    const w = toWorld("K", p);
+    S.kx = clamp(w.x, G.l + GO, G.r - GO);
+    S.ky = clamp(w.y, G.t + 10, G.b - 14);
+  }
+
+  cv.addEventListener("pointerdown", e => {
+    audio();
+    if (canShoot()) {
+      const p = cpt(e);
+      if (p.x < G.l + 5 || p.x > G.r - 5 || p.y < G.t + 5 || p.y > G.b - 5) return;
+      S.aim = p;
+      cv.setPointerCapture(e.pointerId);
+      lockPosition(p.x, p.y);
+    } else if (canKeep()) {
+      dragging = true;
+      cv.setPointerCapture(e.pointerId);
+      moveGloves(cpt(e));
+    }
+  });
+  cv.addEventListener("pointermove", e => {
+    const p = cpt(e);
+    if (canShoot()) {
+      if (p.x > G.l + 5 && p.x < G.r - 5 && p.y > G.t + 5 && p.y < G.b - 5) S.aim = p;
+    } else if (dragging && canKeep()) {
+      moveGloves(p);
+    }
+  });
+  cv.addEventListener("pointerup", () => { dragging = false; });
+  cv.addEventListener("pointercancel", () => { dragging = false; });
+
+  lockBtn.addEventListener("click", () => {
+    if (!canKeep()) return;
+    lockPosition(S.kx, S.ky);
+  });
+  resetBtn.addEventListener("click", doReset);
+  $("leave").addEventListener("click", leaveGame);
+  $("leave-wait").addEventListener("click", leaveGame);
+  $("retry").addEventListener("click", autoJoin);
+  $("snd").addEventListener("click", () => {
+    muted = !muted;
+    $("snd").textContent = muted ? "🔇" : "🔊";
+    if (!muted) audio();
+  });
+
+  autoJoin();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
