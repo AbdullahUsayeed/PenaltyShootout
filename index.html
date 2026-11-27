@@ -66,6 +66,24 @@ body{
 .pick[disabled]{opacity:.55;cursor:default}
 .fine{margin:10px 0 0;font-size:11.5px;color:var(--muted);letter-spacing:.2px}
 
+.joinrow{display:flex;gap:10px;align-items:stretch;margin-top:2px}
+.codein{
+  flex:1;min-width:0;padding:15px 12px;border-radius:18px;
+  border:1px solid var(--edge);background:rgba(255,255,255,.05);
+  color:#fff;font:inherit;font-size:22px;font-weight:800;letter-spacing:.35em;
+  text-align:center;text-transform:uppercase;outline:none;
+}
+.codein::placeholder{letter-spacing:.18em;font-size:13px;font-weight:700;color:var(--muted)}
+.codein:focus{border-color:rgba(255,105,180,.55);box-shadow:0 0 0 3px rgba(255,105,180,.12)}
+.joinbtn{
+  flex:none;padding:0 24px;border-radius:18px;border:1px solid rgba(42,111,209,.7);
+  background:linear-gradient(135deg,rgba(42,111,209,.4),rgba(42,111,209,.14));
+  color:#fff;font:inherit;font-weight:800;font-size:16px;cursor:pointer;
+  box-shadow:0 14px 34px #0005;
+}
+.joinbtn:active{transform:scale(.985)}
+.joinbtn[disabled]{opacity:.55;cursor:default}
+
 /* ---------------- match ---------------- */
 #match{
   display:flex;flex-direction:column;justify-content:center;
@@ -139,6 +157,13 @@ canvas{display:block;width:100%;height:auto;touch-action:none}
 }
 .status b{color:#fff}
 
+.invite{
+  margin-top:12px;padding:12px 14px;border-radius:18px;
+  background:rgba(255,255,255,.05);border:1px solid var(--edge);
+}
+.invite-head{font-size:12px;color:var(--muted);letter-spacing:.6px;text-transform:uppercase;text-align:center;margin-bottom:9px}
+.invite-head b{color:#fff;font-size:20px;letter-spacing:.28em;margin-left:4px;vertical-align:-1px}
+
 .toast{
   position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);
   background:#2b002b;color:#fff;border:1px solid rgba(255,105,180,.45);
@@ -150,23 +175,25 @@ canvas{display:block;width:100%;height:auto;touch-action:none}
 <body>
 <div id="app">
 
-  <!-- ============ entry: two buttons, nothing else ============ -->
+  <!-- ============ entry: create a room or join one ============ -->
   <section id="entry" class="entry">
     <div class="mark" aria-hidden="true">⚽</div>
     <h1>Penalty Shootout</h1>
     <p class="sub">Two players. One phone each.</p>
 
-    <button id="join-shooter" class="pick shoot">
+    <button id="create" class="pick shoot">
       <span class="ico" aria-hidden="true">🎯</span>
-      <span><b>Join as shooter</b><small>You strike first</small></span>
+      <span><b>Create a room</b><small>You shoot first</small></span>
     </button>
 
-    <button id="join-keeper" class="pick keep">
-      <span class="ico" aria-hidden="true">🧤</span>
-      <span><b>Join as keeper</b><small>You guard first</small></span>
-    </button>
+    <div class="joinrow">
+      <input id="code" class="codein" maxlength="4" placeholder="CODE" inputmode="text"
+             autocomplete="off" autocapitalize="characters" spellcheck="false"
+             aria-label="Room code">
+      <button id="join" class="joinbtn">Join</button>
+    </div>
 
-    <p class="fine">5 kicks each · roles swap after every kick</p>
+    <p class="fine" id="entry-msg">Create a room, then send the code to your opponent.</p>
   </section>
 
   <!-- ============ match ============ -->
@@ -209,6 +236,11 @@ canvas{display:block;width:100%;height:auto;touch-action:none}
     </div>
 
     <p id="status" class="status" aria-live="polite"></p>
+
+    <div id="invite" class="invite" hidden>
+      <div class="invite-head">Room <b id="invite-code">----</b></div>
+      <button id="copy" class="btn primary">Copy invite link</button>
+    </div>
   </section>
 </div>
 
@@ -310,9 +342,26 @@ const sz = z => 1 / (1 + KZ * z);
 const toScreenK = (wx, wy) => ({ x: SL + (G.r - wx) * SC, y: GB - (G.b - wy) * SC });
 
 /* ============================================================ state */
-const KEY = "ps2-token";
+const KEY = "ps3-session";
+
+function loadSession() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    if (s && s.room && s.token) return s;
+  } catch (e) {}
+  return null;
+}
+function saveSession(room, token) {
+  localStorage.setItem(KEY, JSON.stringify({ room: room, token: token }));
+}
+function clearSession() {
+  localStorage.removeItem(KEY);
+}
+
 const S = {
-  token: null, seat: -1, st: null,
+  token: null, code: null, seat: -1, st: null,
   aim: null,
   glove: { x: 320, y: 170 }, gloveDrawn: { x: 320, y: 170 },   // keeper (local)
   remote: { x: 320, y: 170 }, remoteDrawn: { x: 320, y: 170 }, // shooter's view of the keeper
@@ -359,6 +408,7 @@ function applyState(st) {
   const prev = S.st;
   S.st = st;
   S.seat = st.you;
+  if (st.room) S.code = st.room;
 
   const newRound = prev && prev.round !== st.round;
   if (!prev || newRound) {
@@ -377,8 +427,10 @@ function applyState(st) {
   }
 
   if (st.phase === "countdown") {
-    if (!prev || prev.phase !== "countdown") {
-      S.cdEnd = performance.now() + (st.countdown_ms || 3000);
+    const serverLeft = st.countdown_ms || 0;
+    const localLeft = Math.max(0, S.cdEnd - performance.now());
+    if (!prev || prev.phase !== "countdown" || Math.abs(serverLeft - localLeft) > 300) {
+      S.cdEnd = performance.now() + serverLeft;
       S.lastTick = -1;
       S.shotSent = false;
     }
@@ -440,7 +492,8 @@ async function poll() {
   if (S.fetching) { schedulePoll(200); return; }
   S.fetching = true;
   try {
-    const d = await api("/penalty/state?token=" + encodeURIComponent(S.token));
+    const d = await api("/penalty/state?room=" + encodeURIComponent(S.code) +
+                        "&token=" + encodeURIComponent(S.token));
     applyState(d.state);
   } catch (e) {
     if (e.status === 404 || e.status === 403) { hardLeave(false); return; }
@@ -452,16 +505,17 @@ async function poll() {
 }
 
 /* ============================================================ join / leave */
-async function joinAs(role) {
+async function createRoom() {
   if (S.joining) return;
   S.joining = true;
   unlockAudio();
   sfx.tap();
-  setPicksDisabled(true);
+  setEntryDisabled(true);
   try {
-    const d = await api("/penalty/join", { role: role });
+    const d = await api("/penalty/create", {});
+    S.code = d.room;
     S.token = d.token;
-    localStorage.setItem(KEY, d.token);
+    saveSession(d.room, d.token);
     applyState(d.state);
     showMatch();
     startPolling();
@@ -469,7 +523,34 @@ async function joinAs(role) {
     toast(e.message);
   } finally {
     S.joining = false;
-    setPicksDisabled(false);
+    setEntryDisabled(false);
+  }
+}
+
+async function joinRoom(code) {
+  code = String(code || "").trim().toUpperCase();
+  if (code.length !== 4) {
+    entryMsg("Enter the 4-letter room code.");
+    return;
+  }
+  if (S.joining) return;
+  S.joining = true;
+  unlockAudio();
+  sfx.tap();
+  setEntryDisabled(true);
+  try {
+    const d = await api("/penalty/join", { room: code });
+    S.code = d.room;
+    S.token = d.token;
+    saveSession(d.room, d.token);
+    applyState(d.state);
+    showMatch();
+    startPolling();
+  } catch (e) {
+    entryMsg(e.message);
+  } finally {
+    S.joining = false;
+    setEntryDisabled(false);
   }
 }
 
@@ -479,15 +560,20 @@ function unlockAudio() {
   if (!muted) tone(440, 440, .03, .0001, "sine");
 }
 
-function setPicksDisabled(v) {
-  $("join-shooter").disabled = v;
-  $("join-keeper").disabled = v;
+function setEntryDisabled(v) {
+  $("create").disabled = v;
+  $("join").disabled = v;
+  $("code").disabled = v;
+}
+
+function entryMsg(text) {
+  $("entry-msg").textContent = text;
 }
 
 function showEntry() {
   stopPolling();
-  S.token = null; S.st = null; S.seat = -1;
-  localStorage.removeItem(KEY);
+  S.token = null; S.code = null; S.st = null; S.seat = -1;
+  clearSession();
   $("match").hidden = true;
   $("entry").hidden = false;
 }
@@ -501,9 +587,11 @@ async function leave(ask = true) {
   hardLeave(true);
 }
 function hardLeave(tellServer) {
-  const token = S.token;
+  const room = S.code, token = S.token;
   stopPolling();
-  if (tellServer && token) api("/penalty/leave", { token: token }).catch(() => {});
+  if (tellServer && room && token) {
+    api("/penalty/leave", { room: room, token: token }).catch(() => {});
+  }
   showEntry();
 }
 
@@ -530,8 +618,12 @@ function renderUI() {
   const waiting = missing >= 0 && st.phase !== "done";
   $("wait").hidden = !waiting;
   if (waiting) {
-    $("wait-title").textContent = "Waiting for the " + (missing === 0 ? "shooter" : "keeper") + "…";
+    $("wait-title").textContent = "Waiting for the other player…";
   }
+
+  // invite panel only while the second seat is empty
+  $("invite").hidden = !waiting;
+  if (waiting) $("invite-code").textContent = st.room;
 
   const done = st.phase === "done";
   $("over").hidden = !done;
@@ -557,7 +649,7 @@ function renderUI() {
 function statusText() {
   const st = S.st;
   if (!st || st.phase === "done") return "";
-  if (!st.both) return "Share this page with the other player.";
+  if (!st.both) return "Share the code or the invite link below.";
   if (st.phase === "countdown") return "Get ready…";
   if (st.phase === "live") {
     return st.you === st.shooter
@@ -646,7 +738,7 @@ async function fire(pos) {
   S.shotSent = true;
   sfx.kick();
   try {
-    const d = await api("/penalty/shoot", { token: S.token, x: r1(pos.x), y: r1(pos.y) });
+    const d = await api("/penalty/shoot", { room: S.code, token: S.token, x: r1(pos.x), y: r1(pos.y) });
     applyState(d.state);
   } catch (e) {
     S.shotSent = false;
@@ -664,7 +756,7 @@ function flushGlove(t) {
   S.gloveAt = t;
   S.gloveDirty = false;
   S.gloveBusy = true;
-  api("/penalty/glove", { token: S.token, x: r1(S.glove.x), y: r1(S.glove.y) })
+  api("/penalty/glove", { room: S.code, token: S.token, x: r1(S.glove.x), y: r1(S.glove.y) })
     .catch(() => {})
     .finally(() => { S.gloveBusy = false; });
 }
@@ -1033,7 +1125,7 @@ function drawKeeper() {
 
 function drawCountdown() {
   const st = S.st;
-  if (st.phase !== "countdown") return;
+  if (st.phase !== "countdown" || !st.both) return;
   const n = Math.ceil(cdLeft());
   if (n <= 0 || n > 3) return;
   const frac = cdLeft() - Math.floor(cdLeft());
@@ -1066,7 +1158,7 @@ function frame(ts) {
   S.remoteDrawn.y += (S.remote.y - S.remoteDrawn.y) * follow;
 
   if (S.st) {
-    if (S.st.phase === "countdown") {
+    if (S.st.phase === "countdown" && S.st.both) {
       const n = Math.ceil(cdLeft());
       if (n !== S.lastTick) {
         S.lastTick = n;
@@ -1095,15 +1187,22 @@ function frame(ts) {
 
 /* ============================================================ boot */
 function bind() {
-  $("join-shooter").addEventListener("click", () => joinAs("shooter"));
-  $("join-keeper").addEventListener("click", () => joinAs("keeper"));
+  $("create").addEventListener("click", createRoom);
+  $("join").addEventListener("click", () => joinRoom($("code").value));
+  $("code").addEventListener("keydown", e => {
+    if (e.key === "Enter") joinRoom($("code").value);
+  });
+  $("code").addEventListener("input", () => {
+    $("code").value = $("code").value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 4);
+  });
+  $("copy").addEventListener("click", copyInvite);
   $("cancel").addEventListener("click", () => leave(false));
   $("leave").addEventListener("click", () => leave(true));
   $("over-leave").addEventListener("click", () => leave(false));
   $("again").addEventListener("click", async () => {
     sfx.tap();
     try {
-      const d = await api("/penalty/reset", { token: S.token });
+      const d = await api("/penalty/reset", { room: S.code, token: S.token });
       applyState(d.state);
     } catch (e) { toast(e.message); }
   });
@@ -1115,24 +1214,52 @@ function bind() {
   });
 }
 
+function inviteLink() {
+  return location.origin + location.pathname + "?room=" + encodeURIComponent(S.code || "");
+}
+
+async function copyInvite() {
+  const link = inviteLink();
+  sfx.tap();
+  try {
+    await navigator.clipboard.writeText(link);
+    toast("Invite link copied.");
+  } catch (e) {
+    // clipboard blocked: show the link so it can be copied by hand
+    toast(link);
+  }
+}
+
 async function boot() {
   bind();
   requestAnimationFrame(frame);
 
-  const saved = localStorage.getItem(KEY);
+  // 1. resume an existing seat
+  const saved = loadSession();
   if (saved) {
     try {
-      const d = await api("/penalty/state?token=" + encodeURIComponent(saved));
+      const d = await api("/penalty/state?room=" + encodeURIComponent(saved.room) +
+                          "&token=" + encodeURIComponent(saved.token));
       if (d.state && d.state.you >= 0) {
-        S.token = saved;
+        S.code = saved.room;
+        S.token = saved.token;
         applyState(d.state);
         showMatch();
         startPolling();
         return;
       }
     } catch (e) {}
-    localStorage.removeItem(KEY);
+    clearSession();
   }
+
+  // 2. an invite link (?room=CODE) joins straight away
+  const wanted = (new URLSearchParams(location.search).get("room") || "").trim().toUpperCase();
+  if (wanted) {
+    $("code").value = wanted;
+    await joinRoom(wanted);
+    if (S.token) return;
+  }
+
   showEntry();
 }
 

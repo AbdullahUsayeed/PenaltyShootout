@@ -1,9 +1,16 @@
 # ⚽ Penalty Shootout
 
 A free **two-player real-time penalty shootout** for phones and desktops.
-The keeper slides the gloves around the goal while the shooter watches and fires
-into a gap — no waiting, no locking in. No accounts, no lobby codes: both players
-just open the same link.
+One player creates a room and shares the 4-letter code; the other joins it.
+Then the keeper slides the gloves around the goal while the shooter watches and
+fires into a gap — and the keeper can still dive while the ball is in the air.
+
+No accounts, no installs, no app store.
+
+<p align="center">
+  <img src="docs/entry.png" width="46%" alt="Entry screen: create a room or join with a code">
+  <img src="docs/room.png" width="46%" alt="Waiting in a room with the invite code">
+</p>
 
 <p align="center">
   <img src="docs/shooter.png" width="46%" alt="Shooter view: the keeper's gloves move live, tap a gap">
@@ -11,64 +18,59 @@ just open the same link.
 </p>
 
 <p align="center">
-  <img src="docs/reveal.png" width="46%" alt="Goal reveal after the countdown">
-  <img src="docs/entry.png" width="46%" alt="Entry screen: join as shooter or join as keeper">
-</p>
-
-<p align="center">
-  <a href="https://raisa.usayeed.com/games/penalty/"><b>▶ Live demo</b></a>
+  <img src="docs/reveal.png" width="64%" alt="Goal reveal with the ball in the corner">
 </p>
 
 ---
 
 ## What it is
 
-- **5 kicks each**, roles swap after every kick, most goals wins (a draw is possible).
-- **Real time** — there is no "lock in" step. The keeper slides the gloves around
-  while the shooter watches and fires the moment a gap opens — and can still dive
-  while the ball is in the air.
-- **Role-based views** — the shooter sees a behind-the-ball view and the keeper's
-  gloves moving live; the keeper sees a behind-the-goal view and drags both gloves.
-- **Server-authoritative** — the shot is settled on the server against the glove
-  position at that instant, so the two devices can never disagree.
-- **Zero dependencies** — one HTML file and one Python file. Python 3.8+, standard library only.
-- **Phone-first** — built for two phones on the couch, but works in any browser.
+- **Private rooms.** Tap **Create a room**, send the code (or the invite link)
+  to your opponent, and the match starts when they join.
+- **Real time.** There is no "lock in" step. The keeper drags the gloves while
+  the shooter watches and fires whenever a gap opens.
+- **Late dives count.** The ball takes ~1.15 s to arrive and the keeper can keep
+  moving the gloves the whole way; the save is judged on arrival.
+- **Role-based views.** The shooter sees the goal from behind the ball and the
+  keeper's gloves moving live. The keeper sees the pitch from inside the goal.
+- **Server-authoritative.** The shot, the gloves and the save decision all happen
+  on the server, so the two phones can never disagree.
+- **Zero dependencies.** One HTML file and one Python file. Python 3.8+,
+  standard library only.
+- **Phone-first.** Built for two phones on the couch, but works in any browser.
 
 ---
 
 ## How to play
 
-### 1. Pick a side
-Open the same URL on two devices. On the first screen tap **Join as shooter** or
-**Join as keeper** — those are the only two options. You go straight into the
-pitch and wait there; the match starts the moment the other player joins.
+### 1. Create or join a room
+Open the site on both phones.
 
-If somebody already took that side, you'll be told which one is free.
+- **Phone A:** tap **Create a room**. You get a 4-letter code, e.g. `KLR6`.
+- **Phone B:** type that code and tap **Join** — or open the invite link
+  (the **Copy invite link** button builds `...?room=KLR6`, which joins directly).
 
-> No code and no sign-up. There is one shared room per server, so anyone who opens
-> the page joins the same match. Run one match at a time per server.
+A room holds exactly two players. A third person gets *"This room is full."*
 
 ### 2. Each kick: 3 · 2 · 1, then it's live
-A **3 · 2 · 1** countdown and a whistle open every kick. Then a **5.5 second live
-window** starts — the thin bar under the pitch shows how long is left.
+A **3 · 2 · 1** countdown and a whistle open every kick, then a **5.5 second
+live window** starts. The thin bar under the pitch shows how long is left.
 
 ### 3. The shooter
-Watch the keeper's gloves move across the goal and **tap a gap**. The ball leaves
-immediately and the server settles it against wherever the gloves are at that
-exact moment. If you don't shoot before the bar empties, the kick is a miss.
+Watch the keeper's gloves move across the goal and **tap a gap**. The ball
+leaves immediately. If the bar empties without a shot, the kick is a miss.
 
 ### 4. The keeper
 You see the pitch from inside the goal, looking at the shooter. **Drag the
 gloves** anywhere across the goal — they follow your finger — and keep moving.
-You never see where the shot is going, so it's a bluff: cover the side you think
-is coming and hope the shooter picks elsewhere.
+You never see where the shot is going before it is struck, so it's a bluff:
+cover the side you think is coming.
 
-Sound cues: countdown ticks, whistle, the kick, the save and the goal.
+When the ball is struck you *can* see it travelling, so a late dive is allowed.
 
-### 5. The reveal
-The ball takes about **1.15 seconds** to arrive — and the keeper can keep moving
-the gloves the whole way. The result is judged against the glove position at the
-moment the ball gets there:
+### 5. The result
+The ball takes about **1.15 seconds** to arrive. The result is judged against
+the glove position at the moment it gets there:
 
 | Result | How it's judged |
 | --- | --- |
@@ -76,11 +78,15 @@ moment the ball gets there:
 | **SAVED** 🧤 | Ball is within a glove's reach when it arrives |
 | **MISSED** ✗ | Ball lands outside the goal frame, or the clock ran out |
 
-### 6. Repeat
-Roles swap every kick. After **10 kicks** (5 each) the player with more goals wins.
+Saves use the span **between** the two gloves, so the keeper's body is covered
+too — no free goals through the middle.
 
-**Testing alone?** Open the game in a normal window and in a private/incognito
-window — you play both roles.
+### 6. Repeat
+Roles swap every kick. After **10 kicks** (5 each) the player with more goals
+wins. **Play again** resets the same room.
+
+**Testing alone?** Open the site in a normal window and in a private/incognito
+window, create a room in one and join it in the other.
 
 ---
 
@@ -93,50 +99,80 @@ python3 server.py
 Then open <http://localhost:8000>. To play across devices, open
 `http://<your-computer-ip>:8000` on both phones (same Wi-Fi).
 
-Change the port with an environment variable:
-
-```bash
-PORT=8080 python3 server.py
-```
-
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `HOST` | `0.0.0.0` | Interface to bind |
 | `PORT` | `8000` | TCP port |
 
+```bash
+PORT=8080 python3 server.py
+```
+
 > On Windows use `set PORT=8080` (cmd) or `$env:PORT=8080` (PowerShell).
 
 ---
 
-## Host it on a VPS
+## Put it on the internet
 
-The simplest setup is the bundled systemd unit behind nginx.
+### 1. The game on the VPS
 
 ```bash
-sudo mkdir -p /opt/penalty-shootout
-sudo cp -r ./* /opt/penalty-shootout/
-sudo cp deploy/penalty-shootout.service /etc/systemd/system/
+git clone https://github.com/AbdullahUsayeed/PenaltyShootout.git /opt/penalty-shootout
+sudo cp /opt/penalty-shootout/deploy/penalty-shootout.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now penalty-shootout
 ```
 
-The unit listens on `127.0.0.1:5003`. Put this in an nginx `server` block:
+The unit runs `server.py` on `127.0.0.1:5101` (edit `Environment=PORT=` if you
+want another port). Then a minimal nginx vhost:
 
 ```nginx
-location / {
-    proxy_pass http://127.0.0.1:5003;
-    proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
+server {
+    listen 127.0.0.1:8092;
+    server_name penalty.example.com;
+
+    location / {
+        proxy_pass http://127.0.0.1:5101;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
 }
 ```
 
-Then reload nginx: `sudo nginx -t && sudo systemctl reload nginx`.
+`sudo nginx -t && sudo systemctl reload nginx`.
 
-No TLS certificate? Use [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/)
-or Caddy in front of nginx. Any reverse proxy works — the game only needs
-ordinary HTTP and `fetch()`.
+### 2. Cloudflare — the minimum you need
 
-### Docker
+If the box already runs a **Cloudflare Tunnel** (the `cloudflared` systemd
+service), you do **not** need to open ports, touch the firewall, or install a
+certificate. Everything happens in the dashboard:
+
+1. **Zero Trust → Networks → Tunnels** → pick the tunnel that is *Healthy*.
+2. Open **Public Hostname** → **Add a public hostname**:
+   - **Subdomain:** `penalty`
+   - **Domain:** `usayeed.com`
+   - **Path:** *(leave empty)*
+   - **Service type:** `HTTP`
+   - **URL:** `127.0.0.1:8092`
+3. **Save**.
+
+That is the whole configuration. Cloudflare will:
+
+- create the proxied DNS record for `penalty.usayeed.com` automatically,
+- terminate TLS at the edge (no certificate on the server),
+- reach your machine through the outbound tunnel.
+
+Keep the zone's **SSL/TLS mode** on *Full* (or *Full (strict)*). No cache rules
+are needed: the page is served with `Cache-Control: no-cache` and every API
+response with `no-store`, so Cloudflare leaves them alone.
+
+> The tunnel is token-managed, so there is no local `config.yml` to edit. If you
+> ever see a `cloudflared` config on disk, it is not being used by the service.
+
+### Docker alternative
 
 ```bash
 docker build -t penalty-shootout .
@@ -148,30 +184,29 @@ docker run -d -p 8000:8000 --name penalty-shootout penalty-shootout
 ## How it works
 
 ```
-Browser (shooter) ─┐
-                   ├─ poll state 4×/s (2×/s when idle)
-Browser (keeper) ──┘   + glove updates ~14×/s   ─►  server.py  ─►  one in-memory room
-                                                        │
-                                                        ├─ countdown → live → reveal
-                                                        ├─ keeps the live glove position
-                                                        └─ judges the shot on arrival
+Browser A (host) ─┐
+                  ├─ poll state ~4×/s (while playing)
+Browser B (guest)─┘   + glove updates ~14×/s   ─►  server.py  ─►  one room per code
+                                                       │
+                                                       ├─ countdown → live → flight → reveal
+                                                       ├─ keeps the live glove position
+                                                       └─ judges the shot on arrival
 ```
 
-- Both clients poll `GET /game-api/penalty/state`; every 250 ms during the
-  countdown and the live window, every 600 ms otherwise.
-- The keeper's client `POST`s its glove position about 14 times a second while
-  dragging, and the shooter's client interpolates those updates so the gloves
-  glide rather than jump.
-- A kick runs `countdown` (3 s) → `live` (5.5 s) → `flight` (1.15 s) → `reveal`
-  (2.4 s) → next kick.
+- Every match is a room in memory, keyed by a 4-letter code
+  (`ABCDEFGHJKLMNPQRSTUVWXYZ23456789` — no `I`, `O`, `0`, `1`).
+- The creator takes seat 0 and shoots the first kick; the guest takes seat 1.
+- Both clients poll `GET /penalty/state?room=CODE`; every 250 ms during the
+  countdown, live window and flight, every 600 ms otherwise.
+- The keeper's client `POST`s its glove position ~14 times a second while
+  dragging; the shooter's client interpolates those updates so the gloves glide.
+- A kick runs `countdown` (3 s) → `live` (5.5 s) → `flight` (1.15 s) →
+  `reveal` (2.4 s) → next kick.
 - `POST /penalty/shoot` starts the flight; the result is settled when the ball
-  **arrives**, against the glove position at that instant, so a late dive counts.
-- Glove saves use the distance to the span between the two gloves, so a shot
-  through the keeper's body is covered too.
-- Results are stored as a per-player list of `true/false` so the scorecard dots
-  (⚽ / ✗) stay in sync.
-- The canvas is `640 × 420`. The goal mouth is the rectangle
-  `x: 170–470, y: 70–210`; glove saves use a circle test around each glove.
+  **arrives**, against the glove position at that instant.
+- Rooms are forgotten after 6 hours of inactivity, and the server keeps at most
+  500 of them.
+- The canvas is `640 × 420`. The goal mouth is `x: 170–470, y: 70–210`.
 
 ---
 
@@ -179,8 +214,8 @@ Browser (keeper) ──┘   + glove updates ~14×/s   ─►  server.py  ─►
 
 ```
 .
-├── index.html                    # the whole client: pitch, gloves, countdown, sounds
-├── server.py                     # stdlib HTTP server + authoritative game rules
+├── index.html                    # the whole client: pitch, gloves, rooms, sounds
+├── server.py                     # stdlib HTTP server + rooms + game rules
 ├── Dockerfile
 ├── deploy/
 │   ├── penalty-shootout.service  # systemd unit for a VPS
@@ -193,10 +228,11 @@ Browser (keeper) ──┘   + glove updates ~14×/s   ─►  server.py  ─►
 | Method | Path | Body / query | Purpose |
 | --- | --- | --- | --- |
 | `GET` | `/game-api/health` | — | health check |
-| `GET` | `/game-api/penalty/state` | `?token=` | full match state for that player |
-| `POST` | `/game-api/penalty/join` | `{token?, name?, role?}` | join / reconnect; `role` is `shooter` or `keeper` |
-| `POST` | `/game-api/penalty/glove` | `{token, x, y}` | keeper moves the gloves (live) |
-| `POST` | `/game-api/penalty/shoot` | `{token, x, y}` | shooter fires; settles the kick at once |
+| `GET` | `/game-api/penalty/state` | `?room=CODE&token=` | full match state |
+| `POST` | `/game-api/penalty/create` | `{name?}` | create a room, returns its code |
+| `POST` | `/game-api/penalty/join` | `{room, token?, name?}` | join / reconnect |
+| `POST` | `/game-api/penalty/glove` | `{room, token, x, y}` | keeper moves the gloves |
+| `POST` | `/game-api/penalty/shoot` | `{room, token, x, y}` | shooter fires |
 | `POST` | `/game-api/penalty/reset` | `{room, token}` | start a new shootout |
 | `POST` | `/game-api/penalty/leave` | `{room, token}` | free your seat |
 
@@ -207,19 +243,15 @@ configuring.
 
 ## Customising
 
-Most of the feel lives in a few constants:
-
 | Where | Constant | Default |
 | --- | --- | --- |
 | `server.py` | `ROUNDS` | `10` (5 kicks each) |
 | `server.py` | `COUNTDOWN_SECS`, `LIVE_SECS`, `FLIGHT_SECS`, `REVEAL_SECS` | `3.0`, `5.5`, `1.15`, `2.4` |
 | `server.py` | `GLOVE_RADIUS`, `SAVE_MARGIN` | `30`, `4` |
 | `server.py` | `GLOVE_OFFSET` | `36` |
+| `server.py` | `ROOM_TTL`, `MAX_ROOMS` | `6h`, `500` |
 | `index.html` | `G` (goal rectangle) | `{l:170,r:470,t:70,b:210}` |
-| `index.html` | `LIVE_SECS` | `5.5` (must match the server) |
-
-Give the shooter more time by raising `LIVE_SECS` in **both** files. Give the
-keeper more reaction time by raising `FLIGHT_SECS` in **both** files.
+| `index.html` | `LIVE_SECS`, `FLIGHT_SECS`, `REVEAL_SECS` | must match the server |
 
 Colours and fonts are CSS variables at the top of `index.html` — change the
 `--pink` / `--bg` values for a different look.
@@ -228,10 +260,10 @@ Colours and fonts are CSS variables at the top of `index.html` — change the
 
 ## Limits (by design)
 
-- One shared match per server.
-- Rooms are in memory: restarting the service ends the current match.
-- No chat, spectators, or persistent score history.
-- If a player closes the tab, their seat is freed after a minute of inactivity.
+- Two players per room; no spectators.
+- Rooms live in memory: restarting the service ends every match.
+- No chat, no persistent scores, no accounts.
+- If a player closes the tab, their seat frees up after a minute.
 
 ---
 

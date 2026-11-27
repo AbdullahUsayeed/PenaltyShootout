@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Penalty Shootout - a tiny authoritative game server.
+"""Penalty Shootout - a tiny authoritative game server with private rooms.
 
 Python 3.8+, standard library only. It serves the game page and a small JSON
 API, and it owns the rules: the shot, the gloves and the save decision all
 happen on the server, so the two phones can never disagree.
 
+Every match lives in its own room. One player creates it and shares the code
+(or the invite link); the second player joins with that code.
+
 Run:
     python3 server.py
-    # open http://localhost:8000 on two devices (or two browser tabs)
+    # open http://localhost:8000 on two devices
 
 Environment:
     HOST   interface to bind   (default 0.0.0.0)
@@ -30,7 +33,6 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 
 ONLINE_WINDOW = 15      # seconds before a player is shown as offline
 IDLE_TAKEOVER = 60      # seconds before an idle seat can be replaced
-ROOM = "PENALTY"
 ROUNDS = 10             # 5 kicks each
 ROUNDS_PER_SIDE = ROUNDS // 2
 
@@ -38,6 +40,10 @@ COUNTDOWN_SECS = 3.0    # 3-2-1 before each kick
 LIVE_SECS = 5.5         # the shooter may fire at any moment during this window
 FLIGHT_SECS = 1.15      # ball travel time - the keeper can still dive during this
 REVEAL_SECS = 2.4       # result banner
+
+ROOM_TTL = 6 * 3600     # forget a room after this much inactivity
+MAX_ROOMS = 500         # hard cap so a stray client cannot fill the disk
+CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no I, O, 0, 1
 
 # Goal + glove geometry in canvas coordinates (canvas is 640 x 420).
 GOAL = {"l": 170, "r": 470, "t": 70, "b": 210}
@@ -70,9 +76,20 @@ def now():
 
 
 def cleanup():
-    stale = [code for code, room in ROOMS.items() if now() - room["updated"] > 12 * 3600]
+    stale = [code for code, room in ROOMS.items() if now() - room["updated"] > ROOM_TTL]
     for code in stale:
         ROOMS.pop(code, None)
+    while len(ROOMS) > MAX_ROOMS:
+        oldest = min(ROOMS, key=lambda c: ROOMS[c]["updated"])
+        ROOMS.pop(oldest, None)
+
+
+def new_code():
+    for _ in range(200):
+        code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(4))
+        if code not in ROOMS:
+            return code
+    raise RuntimeError("no free room codes")
 
 
 def clean_name(name, fallback):
@@ -90,18 +107,19 @@ def seat_of(room, token):
     return -1
 
 
-def new_room(name, role=None):
+def get_room(code):
+    code = str(code or "").strip().upper()
+    if len(code) != 4:
+        return None
+    return ROOMS.get(code)
+
+
+def new_room(name):
     cleanup()
+    code = new_code()
     token = secrets.token_urlsafe(24)
-    seat = 1 if role == "keeper" else 0
-    players = [None, None]
-    players[seat] = {
-        "name": clean_name(name, "Player %d" % (seat + 1)),
-        "token": token,
-        "last_seen": now(),
-    }
     room = {
-        "code": ROOM,
+        "code": code,
         "created": now(),
         "updated": now(),
         "version": 1,
@@ -109,17 +127,22 @@ def new_room(name, role=None):
         "score": [0, 0],
         "log": [[], []],
         "phase": "countdown",
+        "shot": None,
         "glove": [320.0, 170.0],
         "last": None,
         "countdown_until": now() + COUNTDOWN_SECS,
         "live_until": 0,
+        "flight_until": 0,
         "reveal_until": 0,
         "winner": None,
-        "messages": ["New shootout. 5 kicks each. Roles swap after every kick."],
-        "players": players,
+        "messages": ["Room created. Share the code."],
+        "players": [
+            {"name": clean_name(name, "Player 1"), "token": token, "last_seen": now()},
+            None,
+        ],
     }
-    ROOMS[ROOM] = room
-    return room, token, seat
+    ROOMS[code] = room
+    return room, token, 0
 
 
 def reset(room, note="New shootout. 5 kicks each. Roles swap after every kick."):
@@ -329,12 +352,8 @@ def shoot(room, me, x, y):
     return None
 
 
-def join(token, name, role=None):
-    cleanup()
-    room = ROOMS.get(ROOM)
-    if not room:
-        return new_room(name, role) + (None,)
-
+def join(room, token, name):
+    """Take the free seat in an existing room. The creator keeps seat 0."""
     me = seat_of(room, token)
     if me >= 0:
         if name:
@@ -342,29 +361,19 @@ def join(token, name, role=None):
         room["players"][me]["last_seen"] = now()
         room["updated"] = now()
         room["version"] += 1
-        room["messages"].append(f"{room['players'][me]['name']} reconnected.")
-        return room, room["players"][me]["token"], me, None
+        return room["players"][me]["token"], me, None
 
     # Free any seat that has been idle long enough.
     for i, player in enumerate(room["players"]):
         if player and now() - player["last_seen"] > IDLE_TAKEOVER:
             room["players"][i] = None
 
-    taken = ("Both seats are taken. If the other device is closed, "
-             "wait a minute and try again.")
-
-    if role in ("shooter", "keeper"):
-        seat = 1 if role == "keeper" else 0
-        other = 1 - seat
-        other_role = "keeper" if other == 1 else "shooter"
-        if room["players"][seat] is not None:
-            if room["players"][other] is None:
-                return None, None, None, (f"The {role} seat is taken. Join as {other_role}.")
-            return None, None, None, taken
+    if room["players"][0] is None:
+        seat = 0
+    elif room["players"][1] is None:
+        seat = 1
     else:
-        seat = 0 if room["players"][0] is None else 1
-        if room["players"][seat] is not None:
-            return None, None, None, taken
+        return None, None, "This room is full. Ask for a new code."
 
     tok = secrets.token_urlsafe(24)
     room["players"][seat] = {
@@ -373,24 +382,21 @@ def join(token, name, role=None):
         "last_seen": now(),
     }
     reset(room)
-    room["messages"].append(f"Player {seat + 1} joined.")
     room["version"] += 1
     room["updated"] = now()
-    return room, tok, seat, None
+    return tok, seat, None
 
 
 def leave(room, me):
-    name = room["players"][me]["name"]
     room["players"][me] = None
     room["version"] += 1
     room["updated"] = now()
-    room["messages"].append(f"{name} left. Waiting for a player.")
     if all(player is None for player in room["players"]):
         ROOMS.pop(room["code"], None)
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "PenaltyShootout/1.0"
+    server_version = "PenaltyShootout/2.0"
 
     def log_message(self, fmt, *args):
         pass
@@ -430,7 +436,6 @@ class Handler(BaseHTTPRequestHandler):
         if not (target == ROOT or target.startswith(ROOT + os.sep)):
             return self._json(404, {"error": "Not found."})
         if not os.path.isfile(target):
-            # Single-page app fallback.
             target = os.path.join(ROOT, "index.html")
             if not os.path.isfile(target):
                 return self._json(404, {"error": "Not found."})
@@ -463,8 +468,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"ok": True, "rooms": len(ROOMS), "time": int(now())})
         if rest == "/penalty/state":
             token = (q.get("token") or [""])[0]
+            code = (q.get("room") or [""])[0]
             with LOCK:
-                room = ROOMS.get(ROOM)
+                room = get_room(code)
                 if not room:
                     return self._json(404, {"error": "Room not found."})
                 return self._json(200, {"state": public(room, token)})
@@ -478,56 +484,48 @@ class Handler(BaseHTTPRequestHandler):
         data = self._body()
 
         with LOCK:
-            if rest == "/penalty/join":
-                room, token, me, err = join(data.get("token"), data.get("name"), data.get("role"))
-                if err:
-                    status = 409 if ("full" in err.lower() or "taken" in err.lower()) else 404
-                    return self._json(status, {"error": err})
+            if rest == "/penalty/create":
+                room, token, me = new_room(data.get("name"))
                 return self._json(200, {
                     "room": room["code"], "token": token, "player": me,
                     "state": public(room, token),
                 })
-            if rest == "/penalty/glove":
-                room = ROOMS.get(ROOM)
+
+            if rest == "/penalty/join":
+                room = get_room(data.get("room"))
                 if not room:
-                    return self._json(404, {"error": "Room not found."})
-                me = seat_of(room, data.get("token"))
-                if me < 0:
-                    return self._json(403, {"error": "You are not in this room."})
-                err = move_glove(room, me, data.get("x"), data.get("y"))
+                    return self._json(404, {"error": "Room not found. Check the code."})
+                token, me, err = join(room, data.get("token"), data.get("name"))
                 if err:
                     return self._json(409, {"error": err})
-                return self._json(200, {"ok": True})
-            if rest == "/penalty/shoot":
-                room = ROOMS.get(ROOM)
+                return self._json(200, {
+                    "room": room["code"], "token": token, "player": me,
+                    "state": public(room, token),
+                })
+
+            if rest in ("/penalty/glove", "/penalty/shoot", "/penalty/reset", "/penalty/leave"):
+                room = get_room(data.get("room"))
                 if not room:
                     return self._json(404, {"error": "Room not found."})
                 me = seat_of(room, data.get("token"))
                 if me < 0:
                     return self._json(403, {"error": "You are not in this room."})
+
+                if rest == "/penalty/leave":
+                    leave(room, me)
+                    return self._json(200, {"ok": True})
+                if rest == "/penalty/reset":
+                    reset(room)
+                    return self._json(200, {"state": public(room, data.get("token"))})
+                if rest == "/penalty/glove":
+                    err = move_glove(room, me, data.get("x"), data.get("y"))
+                    if err:
+                        return self._json(409, {"error": err})
+                    return self._json(200, {"ok": True})
                 err = shoot(room, me, data.get("x"), data.get("y"))
                 if err:
                     return self._json(409, {"error": err})
                 return self._json(200, {"state": public(room, data.get("token"))})
-            if rest == "/penalty/reset":
-                room = ROOMS.get(ROOM)
-                if not room:
-                    return self._json(404, {"error": "Room not found."})
-                me = seat_of(room, data.get("token"))
-                if me < 0:
-                    return self._json(403, {"error": "You are not in this room."})
-                reset(room)
-                room["version"] += 1
-                return self._json(200, {"state": public(room, data.get("token"))})
-            if rest == "/penalty/leave":
-                room = ROOMS.get(ROOM)
-                if not room:
-                    return self._json(404, {"error": "Room not found."})
-                me = seat_of(room, data.get("token"))
-                if me < 0:
-                    return self._json(403, {"error": "You are not in this room."})
-                leave(room, me)
-                return self._json(200, {"ok": True})
         return self._json(404, {"error": "Not found."})
 
 
