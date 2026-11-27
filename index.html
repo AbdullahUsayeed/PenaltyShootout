@@ -3,25 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1a001a">
+<meta name="theme-color" content="#04070f">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="description" content="A free two-player real-time penalty shootout. Join as shooter or keeper, then move and shoot live.">
+<meta name="description" content="A free two-player real-time penalty shootout. Create a room, share the code, and kick off under the floodlights.">
 <title>Penalty Shootout · two-player online</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BD%3C/text%3E%3C/svg%3E">
 <style>
 :root{
-  --bg:#1a001a;--bg2:#3d004d;--pink:#FF69B4;--pink-l:#FFB6C1;
-  --text:#FFD6E8;--muted:#c98fb3;--card:rgba(45,0,45,.78);
-  --edge:rgba(255,105,180,.24);--blue:#2a6fd1;
+  --bg:#04070f;--bg2:#0b1730;--pink:#ffd24a;--pink-l:#ffe9a8;
+  --text:#e9f1ff;--muted:#8fa2bd;--card:rgba(8,15,28,.82);
+  --edge:rgba(255,210,74,.22);--blue:#3f8cff;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;min-height:100%}
 body{
   background:
-    radial-gradient(900px 520px at 50% -140px,#67005c 0%,transparent 62%),
-    linear-gradient(170deg,var(--bg) 0%,var(--bg2) 60%,#22001f 100%);
+    radial-gradient(900px 520px at 50% -140px,#102a52 0%,transparent 62%),
+    linear-gradient(170deg,#04070f 0%,#08132a 60%,#03060d 100%);
   background-attachment:fixed;
   color:var(--text);
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
@@ -29,60 +29,88 @@ body{
   -webkit-tap-highlight-color:transparent;
   padding:calc(14px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom));
 }
-#app{width:100%;max-width:660px;margin:0 auto}
+#bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;display:block;pointer-events:none}
+body.playing #bg{display:none}
+#app{position:relative;z-index:1;width:100%;max-width:660px;margin:0 auto}
 
-/* ---------------- entry ---------------- */
+/* ---------------- entry: the stadium board ---------------- */
 .entry{
   min-height:calc(100dvh - 34px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  display:flex;flex-direction:column;justify-content:center;gap:12px;
-  text-align:center;max-width:400px;margin:0 auto;
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  padding:10vh 0 8vh;position:relative;
 }
-.mark{font-size:44px;line-height:1;filter:drop-shadow(0 8px 18px #0007)}
+.board{
+  width:100%;max-width:396px;margin:0 auto;text-align:center;position:relative;
+  background:linear-gradient(180deg,rgba(7,14,28,.9),rgba(4,8,18,.96));
+  border:1px solid rgba(255,210,74,.26);border-radius:26px;padding:18px 18px 16px;
+  box-shadow:0 40px 90px #000b, inset 0 1px 0 #ffffff16, 0 0 0 6px rgba(255,210,74,.05);
+  backdrop-filter:blur(8px);
+}
+.board-head{
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  font-size:10px;letter-spacing:2.6px;font-weight:800;color:#ffd24a;
+  text-transform:uppercase;margin-bottom:12px;opacity:.92;
+}
+.live-dot{
+  width:6px;height:6px;border-radius:50%;background:#3ef08a;
+  box-shadow:0 0 10px #3ef08a;animation:pulse 1.7s infinite;
+}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
 .entry h1{
-  margin:6px 0 0;font-size:clamp(28px,8.4vw,38px);line-height:1.03;letter-spacing:-.02em;
-  background:linear-gradient(100deg,#fff 0%,var(--pink-l) 44%,var(--pink) 100%);
-  -webkit-background-clip:text;background-clip:text;color:transparent;
+  margin:0 0 6px;font-size:clamp(30px,9.2vw,42px);line-height:.94;letter-spacing:-.03em;
+  font-weight:900;color:#fff;text-shadow:0 2px 0 #5f4600, 0 0 30px rgba(255,210,74,.3);
 }
-.entry .sub{margin:0 0 10px;color:var(--muted);font-size:14px}
+.entry h1 span{
+  display:block;
+  background:linear-gradient(180deg,#fff7d6 0%,#ffd24a 55%,#f0a11c 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 3px 0 #5f4600);
+}
+.entry .sub{margin:0 0 16px;color:var(--muted);font-size:13px}
+
 .pick{
-  display:flex;align-items:center;gap:14px;width:100%;
-  padding:17px 18px;border-radius:20px;border:1px solid;
+  display:flex;align-items:center;gap:13px;width:100%;
+  padding:15px 16px;border-radius:18px;border:1px solid transparent;
   color:#fff;font:inherit;cursor:pointer;text-align:left;
   transition:transform .12s ease,box-shadow .2s ease,filter .2s ease;
-  box-shadow:0 14px 34px #0005;
 }
 .pick:active{transform:scale(.985)}
 .pick.shoot{
-  border-color:rgba(255,105,180,.55);
-  background:linear-gradient(135deg,rgba(255,105,180,.26),rgba(255,105,180,.07));
+  background:linear-gradient(135deg,#ffe487 0%,#ffc93c 46%,#f0a11c 100%);
+  color:#241900;border-color:#ffe9a8;
+  box-shadow:0 16px 36px rgba(255,190,60,.3), inset 0 1px 0 #fffa;
 }
-.pick.keep{
-  border-color:rgba(42,111,209,.7);
-  background:linear-gradient(135deg,rgba(42,111,209,.3),rgba(42,111,209,.08));
-}
-.pick .ico{font-size:27px;line-height:1;flex:none;width:34px;text-align:center}
-.pick b{display:block;font-size:17px;letter-spacing:-.01em}
-.pick small{display:block;font-size:12px;color:var(--muted);margin-top:3px}
+.pick.shoot small{color:#5a4300;opacity:.9}
+.pick .ico{font-size:24px;line-height:1;flex:none;width:32px;text-align:center;filter:drop-shadow(0 2px 3px #0004)}
+.pick b{display:block;font-size:16.5px;letter-spacing:-.01em}
+.pick small{display:block;font-size:12px;margin-top:2px}
 .pick[disabled]{opacity:.55;cursor:default}
-.fine{margin:10px 0 0;font-size:11.5px;color:var(--muted);letter-spacing:.2px}
+.fine{margin:12px 0 0;font-size:11.5px;color:var(--muted);letter-spacing:.2px;line-height:1.45}
 
-.joinrow{display:flex;gap:10px;align-items:stretch;margin-top:2px}
+.joinrow{display:flex;gap:10px;align-items:stretch;margin-top:10px}
 .codein{
-  flex:1;min-width:0;padding:15px 12px;border-radius:18px;
-  border:1px solid var(--edge);background:rgba(255,255,255,.05);
-  color:#fff;font:inherit;font-size:22px;font-weight:800;letter-spacing:.35em;
+  flex:1;min-width:0;padding:14px 12px;border-radius:16px;
+  border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);
+  color:#fff;font:inherit;font-size:21px;font-weight:800;letter-spacing:.36em;
   text-align:center;text-transform:uppercase;outline:none;
 }
-.codein::placeholder{letter-spacing:.18em;font-size:13px;font-weight:700;color:var(--muted)}
-.codein:focus{border-color:rgba(255,105,180,.55);box-shadow:0 0 0 3px rgba(255,105,180,.12)}
+.codein::placeholder{letter-spacing:.18em;font-size:12px;font-weight:700;color:var(--muted)}
+.codein:focus{border-color:#ffd24a;box-shadow:0 0 0 3px rgba(255,210,74,.16)}
 .joinbtn{
-  flex:none;padding:0 24px;border-radius:18px;border:1px solid rgba(42,111,209,.7);
-  background:linear-gradient(135deg,rgba(42,111,209,.4),rgba(42,111,209,.14));
-  color:#fff;font:inherit;font-weight:800;font-size:16px;cursor:pointer;
-  box-shadow:0 14px 34px #0005;
+  flex:none;padding:0 22px;border-radius:16px;border:1px solid rgba(120,180,255,.55);
+  background:linear-gradient(135deg,#3f8cff,#1f5fd0);
+  color:#fff;font:inherit;font-weight:800;font-size:15px;cursor:pointer;
+  box-shadow:0 14px 32px rgba(40,110,230,.32);
 }
 .joinbtn:active{transform:scale(.985)}
 .joinbtn[disabled]{opacity:.55;cursor:default}
+
+.soundchip{
+  position:absolute;right:0;top:2vh;width:40px;height:40px;border-radius:13px;
+  border:1px solid var(--edge);background:rgba(8,15,28,.75);color:#fff;font-size:15px;
+  cursor:pointer;backdrop-filter:blur(6px);
+}
+.soundchip:active{transform:scale(.95)}
 
 /* ---------------- match ---------------- */
 #match{
@@ -112,22 +140,22 @@ canvas{display:block;width:100%;height:auto;touch-action:none}
 .stage.keep canvas{cursor:grab}
 
 .timer{position:absolute;left:0;right:0;bottom:0;height:5px;background:rgba(0,0,0,.35)}
-.timer i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ffd23f,#ff3d9a);transition:width .2s linear}
-.timer.low i{background:linear-gradient(90deg,#ff3d9a,#ff2d2d)}
+.timer i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ffd24a,#ff8a2b);transition:width .2s linear}
+.timer.low i{background:linear-gradient(90deg,#ff8a2b,#ff2d2d)}
 
 .overlay{
   position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-  background:rgba(12,0,14,.4);padding:16px;
+  background:rgba(2,6,14,.45);padding:16px;
 }
 .ocard{
   width:100%;max-width:290px;text-align:center;
-  background:rgba(38,0,38,.94);border:1px solid var(--edge);border-radius:18px;
+  background:rgba(8,16,30,.95);border:1px solid var(--edge);border-radius:18px;
   padding:16px 16px 14px;box-shadow:0 18px 44px #0008;
 }
 .ocard p{margin:0 0 14px;font-size:16px;font-weight:700;color:#fff;line-height:1.35}
 .spin{
   width:26px;height:26px;margin:2px auto 14px;border-radius:50%;
-  border:3px solid rgba(255,105,180,.25);border-top-color:var(--pink);
+  border:3px solid rgba(255,210,74,.25);border-top-color:var(--pink);
   animation:spin .9s linear infinite;
 }
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -135,7 +163,7 @@ canvas{display:block;width:100%;height:auto;touch-action:none}
   width:100%;padding:13px 16px;border-radius:14px;border:1px solid transparent;
   font:inherit;font-weight:800;font-size:15px;cursor:pointer;
 }
-.btn.primary{background:linear-gradient(135deg,#ff7fbe,#ff3d9a);color:#2b0020;box-shadow:0 10px 26px rgba(255,61,154,.35)}
+.btn.primary{background:linear-gradient(135deg,#ffe487,#ffc93c);color:#241900;box-shadow:0 10px 26px rgba(255,190,60,.3)}
 .btn.ghost{background:rgba(28,0,28,.92);border-color:var(--edge);color:var(--muted);margin-top:8px;font-weight:700}
 .btn:active{transform:scale(.985)}
 
@@ -166,34 +194,39 @@ canvas{display:block;width:100%;height:auto;touch-action:none}
 
 .toast{
   position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);
-  background:#2b002b;color:#fff;border:1px solid rgba(255,105,180,.45);
+  background:#0a1526;color:#fff;border:1px solid rgba(255,210,74,.35);
   padding:11px 16px;border-radius:999px;font-size:13px;z-index:90;
   box-shadow:0 10px 30px #0008;max-width:90vw;text-align:center;
 }
 </style>
 </head>
 <body>
+<canvas id="bg" aria-hidden="true"></canvas>
+
 <div id="app">
 
-  <!-- ============ entry: create a room or join one ============ -->
+  <!-- ============ entry: stadium board ============ -->
   <section id="entry" class="entry">
-    <div class="mark" aria-hidden="true">⚽</div>
-    <h1>Penalty Shootout</h1>
-    <p class="sub">Two players. One phone each.</p>
+    <div class="board">
+      <div class="board-head"><span class="live-dot"></span> Live · 2 Players</div>
+      <h1>Penalty <span>Shootout</span></h1>
+      <p class="sub">Create a room. Share the code. Kick off.</p>
 
-    <button id="create" class="pick shoot">
-      <span class="ico" aria-hidden="true">🎯</span>
-      <span><b>Create a room</b><small>You shoot first</small></span>
-    </button>
+      <button id="create" class="pick shoot">
+        <span class="ico" aria-hidden="true">🎯</span>
+        <span><b>Create a room</b><small>You shoot first</small></span>
+      </button>
 
-    <div class="joinrow">
-      <input id="code" class="codein" maxlength="4" placeholder="CODE" inputmode="text"
-             autocomplete="off" autocapitalize="characters" spellcheck="false"
-             aria-label="Room code">
-      <button id="join" class="joinbtn">Join</button>
+      <div class="joinrow">
+        <input id="code" class="codein" maxlength="4" placeholder="CODE" inputmode="text"
+               autocomplete="off" autocapitalize="characters" spellcheck="false"
+               aria-label="Room code">
+        <button id="join" class="joinbtn">Join</button>
+      </div>
+
+      <p class="fine" id="entry-msg">Or join with the 4-letter code your opponent sends you.</p>
     </div>
-
-    <p class="fine" id="entry-msg">Create a room, then send the code to your opponent.</p>
+    <button id="sound" class="soundchip" aria-label="Stadium sound">🔊</button>
   </section>
 
   <!-- ============ match ============ -->
@@ -273,6 +306,238 @@ async function api(path, body) {
   return data;
 }
 
+/* ============================================================ stadium backdrop */
+const bgCanvas = $("bg");
+const bctx = bgCanvas.getContext("2d");
+let bgStatic = null, bgW = 0, bgH = 0, bgRunning = false, bgResizeTimer = null;
+
+function buildStadium() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  bgW = Math.max(320, window.innerWidth);
+  bgH = Math.max(480, window.innerHeight);
+  bgCanvas.width = Math.round(bgW * dpr);
+  bgCanvas.height = Math.round(bgH * dpr);
+  bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const off = document.createElement("canvas");
+  off.width = bgCanvas.width;
+  off.height = bgCanvas.height;
+  const c = off.getContext("2d");
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  paintStadium(c, bgW, bgH);
+  bgStatic = off;
+}
+
+function paintStadium(c, w, h) {
+  const horizon = h * 0.45;
+  const pitchTop = h * 0.585;
+
+  // night sky
+  const sky = c.createLinearGradient(0, 0, 0, pitchTop);
+  sky.addColorStop(0, "#02040c");
+  sky.addColorStop(0.55, "#071127");
+  sky.addColorStop(1, "#0f2142");
+  c.fillStyle = sky;
+  c.fillRect(0, 0, w, pitchTop);
+
+  // stars
+  for (let i = 0; i < 130; i++) {
+    const x = Math.random() * w;
+    const y = Math.random() * horizon * 0.8;
+    c.globalAlpha = 0.12 + Math.random() * 0.6;
+    c.fillStyle = Math.random() < 0.18 ? "#ffe9b0" : "#d6e8ff";
+    c.fillRect(x, y, 1.6, 1.6);
+  }
+  c.globalAlpha = 1;
+
+  // floodlight towers
+  function tower(tx, dir) {
+    const ty = h * 0.115;
+    c.fillStyle = "#1b2638";
+    c.fillRect(tx - 3, ty, 6, horizon - ty + 8);
+    c.fillStyle = "#243349";
+    c.fillRect(tx - 30, ty - 4, 60, 4);
+    c.fillStyle = "#0d1624";
+    c.fillRect(tx - 32, ty - 30, 64, 26);
+
+    for (let row = 0; row < 3; row++) {
+      for (let k = 0; k < 4; k++) {
+        const lx = tx - 25 + k * 16.5;
+        const ly = ty - 25 + row * 8.5;
+        const gl = c.createRadialGradient(lx, ly, 0, lx, ly, 13);
+        gl.addColorStop(0, "rgba(255,255,245,1)");
+        gl.addColorStop(0.32, "rgba(255,242,196,.85)");
+        gl.addColorStop(1, "rgba(255,236,170,0)");
+        c.fillStyle = gl;
+        c.beginPath(); c.arc(lx, ly, 13, 0, 7); c.fill();
+      }
+    }
+
+    const bx = tx + dir * w * 0.46;
+    const beam = c.createLinearGradient(tx, ty, bx, h * 0.68);
+    beam.addColorStop(0, "rgba(255,247,206,.14)");
+    beam.addColorStop(0.55, "rgba(255,247,206,.05)");
+    beam.addColorStop(1, "rgba(255,247,206,0)");
+    c.fillStyle = beam;
+    c.beginPath();
+    c.moveTo(tx - 30, ty - 26);
+    c.lineTo(tx + 30, ty - 26);
+    c.lineTo(bx + dir * w * 0.18, h * 0.70);
+    c.lineTo(bx - dir * w * 0.02, h * 0.70);
+    c.closePath();
+    c.fill();
+  }
+  tower(w * 0.13, 1);
+  tower(w * 0.87, -1);
+
+  // stand bowl
+  c.save();
+  c.beginPath();
+  c.ellipse(w / 2, pitchTop + h * 0.12, w * 1.02, h * 0.46, 0, 0, 7);
+  c.clip();
+
+  c.fillStyle = "#0a1220";
+  c.fillRect(0, 0, w, pitchTop);
+
+  const crowd = ["#2c4a7a", "#3b6ea8", "#c9d6ea", "#8fa6c4", "#b03a3a", "#d8b34a", "#2f7a5a", "#e2e8f2"];
+  const top = horizon - 28;
+  const span = Math.max(1, pitchTop - top);
+  for (let i = 0; i < 2400; i++) {
+    const x = Math.random() * w;
+    const y = top + Math.random() * span;
+    const depth = (y - top) / span;
+    c.globalAlpha = 0.5 + Math.random() * 0.5;
+    c.fillStyle = crowd[(Math.random() * crowd.length) | 0];
+    const r = 0.7 + depth * 1.5;
+    c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+  }
+  c.globalAlpha = 1;
+
+  // tier separators
+  c.strokeStyle = "rgba(255,255,255,.06)";
+  c.lineWidth = 2;
+  for (let i = 1; i <= 3; i++) {
+    const y = top + (span * i) / 4;
+    c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke();
+  }
+  c.restore();
+
+  // barrier between stand and pitch
+  const bar = c.createLinearGradient(0, pitchTop - 14, 0, pitchTop);
+  bar.addColorStop(0, "rgba(4,8,16,0)");
+  bar.addColorStop(1, "rgba(4,8,16,.95)");
+  c.fillStyle = bar;
+  c.fillRect(0, pitchTop - 14, w, 14);
+
+  // pitch
+  const grass = c.createLinearGradient(0, pitchTop, 0, h);
+  grass.addColorStop(0, "#1f6b2e");
+  grass.addColorStop(0.45, "#2f8f3a");
+  grass.addColorStop(1, "#1f5c29");
+  c.fillStyle = grass;
+  c.fillRect(0, pitchTop, w, h - pitchTop);
+
+  // mowing stripes in perspective
+  const stripes = 12, k = 0.8, cx = w / 2;
+  for (let i = 0; i < stripes; i += 2) {
+    const x0 = (i / stripes) * w;
+    const x1 = ((i + 1) / stripes) * w;
+    c.fillStyle = "rgba(255,255,255,.05)";
+    c.beginPath();
+    c.moveTo(cx + (x0 - cx) * k, pitchTop);
+    c.lineTo(cx + (x1 - cx) * k, pitchTop);
+    c.lineTo(x1, h);
+    c.lineTo(x0, h);
+    c.closePath();
+    c.fill();
+  }
+
+  // markings
+  const depth = h - pitchTop;
+  c.strokeStyle = "rgba(255,255,255,.5)";
+  c.lineWidth = 2.5;
+  c.beginPath(); c.moveTo(0, pitchTop); c.lineTo(w, pitchTop); c.stroke();
+
+  const boxBottom = pitchTop + depth * 0.20;
+  const bw = w * 0.26;
+  c.beginPath();
+  c.moveTo(cx - bw * 0.78, pitchTop);
+  c.lineTo(cx + bw * 0.78, pitchTop);
+  c.lineTo(cx + bw * 1.22, boxBottom);
+  c.lineTo(cx - bw * 1.22, boxBottom);
+  c.closePath();
+  c.stroke();
+
+  const sixBottom = pitchTop + depth * 0.09;
+  c.beginPath();
+  c.moveTo(cx - bw * 0.44, pitchTop);
+  c.lineTo(cx + bw * 0.44, pitchTop);
+  c.lineTo(cx + bw * 0.66, sixBottom);
+  c.lineTo(cx - bw * 0.66, sixBottom);
+  c.closePath();
+  c.stroke();
+
+  // a ball resting in the foreground
+  const ballR = Math.max(12, Math.min(20, w * 0.042));
+  const ballY = h - Math.max(48, h * 0.07);
+  c.fillStyle = "rgba(0,0,0,.35)";
+  c.beginPath(); c.ellipse(cx, ballY + ballR * 0.92, ballR * 1.1, ballR * 0.34, 0, 0, 7); c.fill();
+  c.fillStyle = "#f6f9ff";
+  c.beginPath(); c.arc(cx, ballY, ballR, 0, 7); c.fill();
+  c.fillStyle = "#1c2a20";
+  c.beginPath(); c.arc(cx, ballY, ballR * 0.4, 0, 7); c.fill();
+  for (let i = 0; i < 5; i++) {
+    const an = i * 1.2566 - 1.57;
+    c.beginPath();
+    c.arc(cx + Math.cos(an) * ballR * 0.74, ballY + Math.sin(an) * ballR * 0.74, ballR * 0.2, 0, 7);
+    c.fill();
+  }
+}
+
+function bgFrame(ts) {
+  if (!bgRunning) return;
+  const t = ts / 1000;
+  if (bgStatic) {
+    bctx.clearRect(0, 0, bgW, bgH);
+    bctx.drawImage(bgStatic, 0, 0, bgW, bgH);
+
+    // floodlight breathing
+    const p = 0.055 + Math.sin(t * 1.6) * 0.018;
+    const glow = bctx.createRadialGradient(bgW * 0.13, bgH * 0.10, 0, bgW * 0.13, bgH * 0.10, bgW * 0.7);
+    glow.addColorStop(0, "rgba(255,247,206," + p.toFixed(3) + ")");
+    glow.addColorStop(1, "rgba(255,247,206,0)");
+    bctx.fillStyle = glow;
+    bctx.fillRect(0, 0, bgW, bgH * 0.75);
+
+    // crowd shimmer
+    const bandY = bgH * (0.40 + Math.sin(t * 0.32) * 0.05);
+    const band = bctx.createLinearGradient(0, bandY - 46, 0, bandY + 46);
+    band.addColorStop(0, "rgba(255,255,255,0)");
+    band.addColorStop(0.5, "rgba(255,255,255,.035)");
+    band.addColorStop(1, "rgba(255,255,255,0)");
+    bctx.fillStyle = band;
+    bctx.fillRect(0, bandY - 46, bgW, 92);
+  }
+  requestAnimationFrame(bgFrame);
+}
+
+function startStadium() {
+  document.body.classList.remove("playing");
+  if (bgRunning) return;
+  bgRunning = true;
+  buildStadium();
+  requestAnimationFrame(bgFrame);
+}
+function stopStadium() {
+  bgRunning = false;
+  document.body.classList.add("playing");
+}
+
+window.addEventListener("resize", () => {
+  clearTimeout(bgResizeTimer);
+  bgResizeTimer = setTimeout(() => { if (bgRunning) buildStadium(); }, 180);
+});
+
 /* ============================================================ sound */
 let AC = null;
 let muted = localStorage.getItem("ps2-muted") === "1";
@@ -321,7 +586,180 @@ const sfx = {
   miss()  { tone(330, 150, .38, .22, "sine"); },
   goal()  { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, f, .17, .18, "triangle"), i * 85)); },
   win()   { [523, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => tone(f, f, .22, .17, "triangle"), i * 105)); },
+  horn() {
+    if (muted) return;
+    const a = audio(); if (!a) return;
+    const t0 = a.currentTime;
+    [233, 311, 466].forEach((f, i) => {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(f, t0);
+      o.frequency.exponentialRampToValueAtTime(f * 0.94, t0 + .55);
+      g.gain.setValueAtTime(.0001, t0);
+      g.gain.exponentialRampToValueAtTime(.11 - i * .03, t0 + .05);
+      g.gain.setValueAtTime(.11 - i * .03, t0 + .32);
+      g.gain.exponentialRampToValueAtTime(.0001, t0 + .78);
+      o.connect(g); g.connect(a.destination);
+      o.start(t0); o.stop(t0 + .82);
+    });
+  },
+  roar() {
+    if (muted) return;
+    const a = audio(); if (!a) return;
+    const t0 = a.currentTime;
+    const dur = 1.5, len = Math.floor(a.sampleRate * dur);
+    const buf = a.createBuffer(1, len, a.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / len);
+    const src = a.createBufferSource(); src.buffer = buf;
+    const f = a.createBiquadFilter();
+    f.type = "bandpass"; f.Q.value = .7;
+    f.frequency.setValueAtTime(520, t0);
+    f.frequency.linearRampToValueAtTime(1500, t0 + .45);
+    const g = a.createGain();
+    g.gain.setValueAtTime(.0001, t0);
+    g.gain.exponentialRampToValueAtTime(.2, t0 + .22);
+    g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+    src.connect(f); f.connect(g); g.connect(a.destination);
+    src.start(t0);
+  },
 };
+
+/* looping crowd bed: a real stadium recording, with a synth fallback */
+let ambience = null;
+let ambienceFailed = false;
+
+function startAmbience() {
+  if (muted) return;
+  if (!ambienceFailed) {
+    if (!ambience) {
+      ambience = new Audio("assets/crowd.mp3");
+      ambience.loop = true;
+      ambience.preload = "auto";
+      ambience.volume = 0.38;
+      ambience.addEventListener("error", () => {
+        ambienceFailed = true;
+        ambience = null;
+        startCrowd();
+      });
+    }
+    const p = ambience.play();
+    if (p && p.catch) {
+      p.catch(() => {
+        // autoplay blocked or file missing: fall back to the synth bed
+        if (ambience && ambience.error) {
+          ambienceFailed = true;
+          ambience = null;
+        }
+        startCrowd();
+      });
+    }
+    return;
+  }
+  startCrowd();
+}
+
+function stopAmbience() {
+  if (ambience) {
+    try { ambience.pause(); } catch (e) {}
+  }
+  stopCrowd(0.4);
+}
+
+/* entry music: the joining screen gets the tournament anthem */
+let entryMusic = null;
+
+function startEntryMusic() {
+  if (muted) return;
+  stopCrowd(0.4);
+  if (!entryMusic) {
+    entryMusic = new Audio("assets/waka.mp3");
+    entryMusic.loop = true;
+    entryMusic.preload = "auto";
+    entryMusic.volume = 0.3;
+  }
+  const p = entryMusic.play();
+  if (p && p.catch) p.catch(() => {});
+}
+
+function stopEntryMusic() {
+  if (!entryMusic) return;
+  try { entryMusic.pause(); } catch (e) {}
+}
+
+/* one place decides what should be playing right now */
+function applyAudio() {
+  if (muted) {
+    stopEntryMusic();
+    stopAmbience();
+    return;
+  }
+  if (document.body.classList.contains("playing")) {
+    stopEntryMusic();
+    startAmbience();
+  } else {
+    stopAmbience();
+    startEntryMusic();
+  }
+}
+
+let crowd = null;
+function startCrowd() {
+  if (crowd || muted) return;
+  const a = audio(); if (!a) return;
+  const dur = 5, len = Math.floor(a.sampleRate * dur);
+  const buf = a.createBuffer(2, len, a.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      last = (last + .03 * white) / 1.03;
+      d[i] = last * 3.2;
+    }
+  }
+  const src = a.createBufferSource();
+  src.buffer = buf; src.loop = true;
+  const bp = a.createBiquadFilter();
+  bp.type = "bandpass"; bp.frequency.value = 760; bp.Q.value = .55;
+  const lp = a.createBiquadFilter();
+  lp.type = "lowpass"; lp.frequency.value = 2400;
+  const g = a.createGain();
+  g.gain.value = 0.0001;
+  src.connect(bp); bp.connect(lp); lp.connect(g); g.connect(a.destination);
+  src.start();
+
+  g.gain.exponentialRampToValueAtTime(0.05, a.currentTime + 2.6);
+  const lfo = a.createOscillator();
+  lfo.frequency.value = 0.06;
+  const lfoGain = a.createGain();
+  lfoGain.gain.value = 0.012;
+  lfo.connect(lfoGain); lfoGain.connect(g.gain);
+  lfo.start();
+
+  crowd = { src, g, lfo };
+}
+function stopCrowd(fade) {
+  if (!crowd) return;
+  const a = audio();
+  const c = crowd;
+  crowd = null;
+  if (!a) return;
+  const t = a.currentTime + (fade || 1);
+  try {
+    c.g.gain.cancelScheduledValues(a.currentTime);
+    c.g.gain.setValueAtTime(Math.max(0.0001, c.g.gain.value), a.currentTime);
+    c.g.gain.exponentialRampToValueAtTime(0.0001, t);
+    setTimeout(() => {
+      try { c.src.stop(); c.lfo.stop(); } catch (e) {}
+    }, (fade || 1) * 1000 + 120);
+  } catch (e) {}
+}
+function updateSoundChip() {
+  const icon = muted ? "🔇" : "🔊";
+  if ($("sound")) $("sound").textContent = icon;
+  if ($("mute")) $("mute").textContent = icon;
+}
 
 /* ============================================================ geometry */
 const W = 640, H = 420;
@@ -462,7 +900,7 @@ function applyState(st) {
       S.revealEnd = performance.now() + (st.reveal_ms || S.revealTotal);
       const r = st.last.result;
       setTimeout(() => {
-        if (r === "goal") sfx.goal();
+        if (r === "goal") { sfx.goal(); sfx.roar(); }
         else if (r === "saved") sfx.save();
         else sfx.miss();
       }, 120);
@@ -510,6 +948,7 @@ async function createRoom() {
   S.joining = true;
   unlockAudio();
   sfx.tap();
+  sfx.horn();
   setEntryDisabled(true);
   try {
     const d = await api("/penalty/create", {});
@@ -546,6 +985,7 @@ async function joinRoom(code) {
     applyState(d.state);
     showMatch();
     startPolling();
+    sfx.go();
   } catch (e) {
     entryMsg(e.message);
   } finally {
@@ -576,10 +1016,14 @@ function showEntry() {
   clearSession();
   $("match").hidden = true;
   $("entry").hidden = false;
+  startStadium();
+  applyAudio();
 }
 function showMatch() {
   $("entry").hidden = true;
   $("match").hidden = false;
+  stopStadium();
+  applyAudio();
 }
 
 async function leave(ask = true) {
@@ -890,7 +1334,7 @@ function drawShooter() {
   // aim crosshair
   if (isShooter() && st.phase === "live" && S.aim) {
     const p = S.aim;
-    ctx.strokeStyle = "#ff3d9a";
+    ctx.strokeStyle = "#ffd24a";
     ctx.lineWidth = 2.5;
     ctx.lineCap = "round";
     ctx.beginPath();
@@ -1196,6 +1640,7 @@ function bind() {
     $("code").value = $("code").value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 4);
   });
   $("copy").addEventListener("click", copyInvite);
+  $("sound").addEventListener("click", toggleMute);
   $("cancel").addEventListener("click", () => leave(false));
   $("leave").addEventListener("click", () => leave(true));
   $("over-leave").addEventListener("click", () => leave(false));
@@ -1206,12 +1651,18 @@ function bind() {
       applyState(d.state);
     } catch (e) { toast(e.message); }
   });
-  $("mute").addEventListener("click", () => {
-    muted = !muted;
-    localStorage.setItem("ps2-muted", muted ? "1" : "0");
-    if (!muted) { unlockAudio(); sfx.tap(); }
-    $("mute").textContent = muted ? "🔇" : "🔊";
-  });
+  $("mute").addEventListener("click", toggleMute);
+}
+
+function toggleMute() {
+  muted = !muted;
+  localStorage.setItem("ps2-muted", muted ? "1" : "0");
+  if (!muted) {
+    unlockAudio();
+    sfx.tap();
+  }
+  applyAudio();
+  updateSoundChip();
 }
 
 function inviteLink() {
@@ -1233,6 +1684,13 @@ async function copyInvite() {
 async function boot() {
   bind();
   requestAnimationFrame(frame);
+  updateSoundChip();
+  startStadium();
+
+  // the music wakes up on the first tap (browser autoplay rules)
+  document.addEventListener("pointerdown", () => {
+    applyAudio();
+  }, { once: true });
 
   // 1. resume an existing seat
   const saved = loadSession();

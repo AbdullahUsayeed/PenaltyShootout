@@ -66,6 +66,9 @@ MIME = {
     ".svg": "image/svg+xml",
     ".ico": "image/x-icon",
     ".webp": "image/webp",
+    ".mp3": "audio/mpeg",
+    ".ogg": "audio/ogg",
+    ".wav": "audio/wav",
     ".txt": "text/plain; charset=utf-8",
     ".md": "text/markdown; charset=utf-8",
 }
@@ -447,7 +450,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(404, {"error": "Not found."})
         self.send_response(200)
         self.send_header("Content-Type", MIME.get(ext, "application/octet-stream"))
-        self.send_header("Cache-Control", "no-cache")
+        if ext in (".mp3", ".ogg", ".wav"):
+            self.send_header("Cache-Control", "public, max-age=86400")
+        else:
+            self.send_header("Cache-Control", "no-cache")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()

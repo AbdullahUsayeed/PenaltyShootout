@@ -35,6 +35,8 @@ No accounts, no installs, no app store.
   keeper's gloves moving live. The keeper sees the pitch from inside the goal.
 - **Server-authoritative.** The shot, the gloves and the save decision all happen
   on the server, so the two phones can never disagree.
+- **Stadium presentation.** A floodlit night stadium on the joining screen with
+  the tournament anthem, then real crowd noise for the match.
 - **Zero dependencies.** One HTML file and one Python file. Python 3.8+,
   standard library only.
 - **Phone-first.** Built for two phones on the couch, but works in any browser.
@@ -214,14 +216,29 @@ Browser B (guest)─┘   + glove updates ~14×/s   ─►  server.py  ─►  o
 
 ```
 .
-├── index.html                    # the whole client: pitch, gloves, rooms, sounds
+├── index.html                    # the whole client: stadium, pitch, gloves, rooms
 ├── server.py                     # stdlib HTTP server + rooms + game rules
+├── assets/
+│   ├── waka.mp3                  # joining-screen theme
+│   └── crowd.mp3                 # match ambience
 ├── Dockerfile
 ├── deploy/
 │   ├── penalty-shootout.service  # systemd unit for a VPS
 │   └── nginx.conf                # reverse-proxy snippet
 └── docs/                         # screenshots used by this README
 ```
+
+### Sound
+
+Nothing plays until the first tap — that is the browser's autoplay rule, not a
+bug. After that:
+
+- the **joining screen** loops the theme track,
+- the **match** switches to a crowd bed (the synth falls back automatically if
+  the MP3 is missing),
+- the speaker button (top-right) mutes everything and remembers the choice.
+
+Replace the two files in `assets/` to change the music; no code changes needed.
 
 ### API
 
